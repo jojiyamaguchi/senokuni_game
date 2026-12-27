@@ -5,6 +5,9 @@ export const voiceFile=(sex,revived,rng=Math.random)=>{
  return sex+'_'+(revived?'cheerful':'tired')+'_'+String(Math.min(3,1+Math.floor(Math.max(0,rng())*3))).padStart(2,'0')+'.wav';
 };
 export const guidebookVoiceFile=(rng=Math.random)=>'guidebook-0'+Math.min(5,1+Math.floor(Math.max(0,rng())*5))+'.wav';
+const boyCounts=Object.freeze({happy:3,cry:3,sorry:2});
+export function boyVoiceFile(kind,rng=Math.random){const count=boyCounts[kind];return count?'boy-'+kind+'-0'+Math.min(count,1+Math.floor(Math.max(0,rng())*count))+'.wav':null;}
+const boyFiles=Object.entries(boyCounts).flatMap(([kind,count])=>Array.from({length:count},(_,i)=>'boy-'+kind+'-0'+(i+1)+'.wav'));
 const bookFiles=Array.from({length:5},(_,i)=>'guidebook-0'+(i+1)+'.wav');
 const files=['male','female'].flatMap(s=>['tired','cheerful'].flatMap(e=>[1,2,3].map(i=>s+'_'+e+'_0'+i+'.wav')));
 export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall=()=>{},reportCrack=()=>{},reportMischief=()=>{},Audio=globalThis.AudioContext||globalThis.webkitAudioContext,load=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage}={}){
@@ -16,14 +19,14 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
   if(!raw.has(file))raw.set(file,Promise.resolve().then(()=>load('./voices/'+file)).then(r=>{if(!r.ok)throw Error('audio '+r.status);return r.arrayBuffer();}).catch(()=>{raw.delete(file);return null;}));
   return raw.get(file);
  }
- function preload(){if(load)for(const f of [...files,...bookFiles,'guidebook-distress.wav','juvenile-01.wav','juvenile-02.wav','juvenile-03.wav','footfall-reverb.wav','wall-crack.wav','mischief-roll.wav','mischief-impact.wav'])prepare(f);}
- function unlock(){
-  if(!Audio||(muted&&footfallMuted))return;
+ function preload(){if(load)for(const f of [...files,...bookFiles,...boyFiles,'guidebook-distress.wav','juvenile-01.wav','juvenile-02.wav','juvenile-03.wav','footfall-reverb.wav','wall-crack.wav','mischief-roll.wav','mischief-impact.wav'])prepare(f);}
+ function unlock(force=false){
+  if(!Audio||(muted&&footfallMuted&&!force))return;
   try{
    if(!ctx){ctx=new Audio();out=ctx.createGain();out.gain.value=.78;out.connect(ctx.destination);}
    if(!footfallMuted&&load)decode('footfall-reverb.wav');
    if(load&&!crackBuffer)decode('wall-crack.wav').then(b=>{if(b)crackBuffer=b;});
-   if(load){decode('guidebook-distress.wav');decode('mischief-roll.wav');decode('mischief-impact.wav');}
+   if(load){decode('guidebook-distress.wav');decode('mischief-roll.wav');decode('mischief-impact.wav');for(const file of boyFiles)decode(file);}
    if(ctx.state!=='running')return ctx.resume().catch(()=>{});
   }catch{}
  }
@@ -42,6 +45,7 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
  function play(sex,revived){
   return playFile(voiceFile(sex,revived,rng));
  }
+ function boy(kind){return playFile(boyVoiceFile(kind,rng));}
  function juvenile(index,scale=1){return playFile('juvenile-0'+(index+1)+'.wav',juvenilePitch(scale));}
  function guidebook(){return playFile(guidebookVoiceFile(rng));}
  function guidebookDistress(){return playFile('guidebook-distress.wav');}
@@ -102,5 +106,5 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
  }
  function toggleFootfall(){footfallMuted=!footfallMuted;if(footfallMuted)stopFootfall();else unlock();try{storage?.setItem('backlands-footfall-muted',footfallMuted?'yes':'no');}catch{}return footfallMuted;}
  function toggle(){muted=!muted;if(muted)stop();else unlock();try{storage?.setItem('backlands-voices-muted',muted?'yes':'no');}catch{}return muted;}
- return {preload,unlock,play,juvenile,guidebook,guidebookDistress,stopGuidebook,stop,toggle,isMuted:()=>muted,footfall,crack,mischief,stopMischief,stopFootfall,toggleFootfall,isFootfallMuted:()=>footfallMuted};
+ return {preload,unlock,audioContext:()=>ctx,play,boy,juvenile,guidebook,guidebookDistress,stopGuidebook,stop,toggle,isMuted:()=>muted,footfall,crack,mischief,stopMischief,stopFootfall,toggleFootfall,isFootfallMuted:()=>footfallMuted};
 }

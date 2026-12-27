@@ -34,7 +34,8 @@ import {locationLabel} from './location-label.mjs?v=94';
 import {DISTRICT_CHASE_RANKS} from './mischief-district-ranks.mjs?v=94';
 import {KIDNAP_LINE,CRY_LINE,RETURN_LINE,KNOWLEDGE_LINE,KNOWLEDGE_KEY,KIDNAP_TIMING,RETURN_TIMING,makeRescueState} from './mischief-story.mjs?v=91';
 import {RESIDENTIAL_WOMAN_CRACK,FARM_STAIR_CRACK} from './residential-stages.mjs?v=100';
-import {makeResidentVoices} from './resident-voices.mjs?v=103';
+import {makeBgm} from './bgm.mjs?v=1';
+import {makeResidentVoices} from './resident-voices.mjs?v=120';
 import {cuteFrame,cuteHearts,CUTE_LINES,CUTE_TIMING} from './juvenile-cute.mjs?v=1';
 import {makeJuveniles} from './juveniles.mjs?v=118-public';
 import {FARM_GUIDE_PROFILE} from './farm-guide.mjs?v=107';
@@ -90,10 +91,17 @@ function finishStory(){
 
 const quakeClock=makeQuakeClock(),worldRoot=el('world'),quakeCue=el('quakeCue'),audioToggle=el('quakeAudio');
 let stumble,worldShaking=false;
-const voices=makeResidentVoices({report(file){if(file)worldRoot.dataset.residentVoice=file;else delete worldRoot.dataset.residentVoice;if(file?.startsWith('guidebook-'))worldRoot.dataset.guidebookVoice=file;else delete worldRoot.dataset.guidebookVoice;},reportFootfall(){worldRoot.dataset.footfallPlayed=String(performance.now());},reportCrack(){worldRoot.dataset.crackSoundPlayed=String(performance.now());},reportMischief(kind){worldRoot.dataset.mischiefSound=kind;worldRoot.dataset['mischief'+(kind==='roll'?'Roll':'Land')+'SoundPlayed']=String(performance.now());}});
+const music=makeBgm({getContext:()=>voices.audioContext(),report(state,format){worldRoot.dataset.bgm=state;if(format)worldRoot.dataset.bgmFormat=format;}});
+const voices=makeResidentVoices({report(file){music.duck(!!file);if(file)worldRoot.dataset.residentVoice=file;else delete worldRoot.dataset.residentVoice;if(file?.startsWith('guidebook-'))worldRoot.dataset.guidebookVoice=file;else delete worldRoot.dataset.guidebookVoice;if(file?.startsWith('boy-'))worldRoot.dataset.boyVoice=file;else delete worldRoot.dataset.boyVoice;},reportFootfall(){worldRoot.dataset.footfallPlayed=String(performance.now());},reportCrack(){worldRoot.dataset.crackSoundPlayed=String(performance.now());},reportMischief(kind){worldRoot.dataset.mischiefSound=kind;worldRoot.dataset['mischief'+(kind==='roll'?'Roll':'Land')+'SoundPlayed']=String(performance.now());}});
 const voiceToggle=el('voiceAudio');
 function voiceLabel(){voiceToggle.textContent='話し声：'+(voices.isMuted()?'オフ':'オン');voiceToggle.setAttribute('aria-pressed',String(!voices.isMuted()));}
 voiceToggle.onclick=()=>{voices.toggle();voiceLabel();};voiceLabel();voices.preload();
+const bgmToggle=el('bgmAudio'),bgmVolume=el('bgmVolume');
+function bgmLabel(){bgmToggle.textContent='BGM：'+(music.isMuted()?'オフ':'オン');bgmToggle.setAttribute('aria-pressed',String(!music.isMuted()));bgmVolume.value=Math.round(music.volume()*100);}
+function armAudio(){const resumed=voices.unlock(!music.isMuted());music.prepare(resumed);}
+bgmToggle.onclick=()=>{music.toggle();bgmLabel();if(!music.isMuted())armAudio();};
+bgmVolume.oninput=()=>{music.setVolume(Number(bgmVolume.value)/100);};
+bgmLabel();music.setVisible(!document.hidden);
 quakeClock.setVisible(!document.hidden);
 function updateQuakeAudioLabel(){
  const muted=voices.isFootfallMuted();
@@ -129,6 +137,7 @@ function quakeFrame(e,moving,run){
 
 function grantControls(){
  if(entering||!ready||enabled||launchError)return;
+ music.setActive(true);
  if(!progress.introDone()&&!story.read().done){beginStory();return;}
  enabled=true;lastTime=0;buttons.forEach(b=>b.disabled=false);el('intro').hidden=true;
  // On a continued game the cutscene animation loop has not started.
@@ -151,14 +160,14 @@ function arrive(){
  setTimeout(()=>{opening.hidden=true;},reduced.matches?0:490);
 }
 launch.onclick=()=>{
- voices.unlock();
+ armAudio();
  if(progress.introDone()||reduced.matches){arrive();return;}
  opening.classList.add('flying');skip.hidden=false;
  // Set the timeout before attempting playback so a rejected or stalled movie never gates the game.
  cutoff=setTimeout(arrive,17000);
  video.play().catch(arrive);
 };
-skip.onclick=()=>{voices.unlock();arrive();};
+skip.onclick=()=>{armAudio();arrive();};
 video.addEventListener('ended',arrive);
 video.addEventListener('error',()=>{if(opening.classList.contains('flying'))arrive();});
 video.addEventListener('waiting',()=>{if(opening.classList.contains('flying')&&entering){clearTimeout(stall);stall=setTimeout(arrive,4500);}});
@@ -235,7 +244,15 @@ function makeMischiefActor(gltf){
   if(amount<1){const p=new T.Vector3(base.pos.x,base.pos.y,base.pos.z).lerp(g.pos,amount);g={...g,pos:p,closed:(base.closed??0)+(1-(base.closed??0))*amount};}
   guidebook.apply(g);guidebook.root.quaternion.premultiply(chestQ);worldRoot.dataset.guidebookFlight='kidnapped';worldRoot.dataset.guidebookClosed=(g.closed??0).toFixed(3);worldRoot.dataset.guidebookPosition=[g.pos.x,g.pos.y,g.pos.z].map(n=>n.toFixed(3)).join(',');lastVisibleBookFrame=g;return g;
  }
- function storyLine(text,duration=0){clearTimeout(talkTimer);talkName.hidden=false;talkName.textContent='いたずらっ子';talkLine.textContent=text;dialog.hidden=false;if(duration)talkTimer=setTimeout(()=>{if(talkLine.textContent===text)dialog.hidden=true;},duration);}
+ let boyVoiceTimer=0;
+ function storyLine(text,duration=0){
+  clearTimeout(talkTimer);clearTimeout(boyVoiceTimer);talkName.hidden=false;talkName.textContent='いたずらっ子';talkLine.textContent=text;dialog.hidden=false;
+  const kind=text===CRY_LINE?'cry':text===RETURN_LINE?'sorry':'happy';
+  // Give the guidebook its complete weak capture cry before the boy starts.
+  if(text===KIDNAP_LINE)boyVoiceTimer=setTimeout(()=>{if(!dialog.hidden&&talkLine.textContent===text&&phase==='intro')voices.boy(kind);},780);
+  else voices.boy(kind);
+  if(duration)talkTimer=setTimeout(()=>{if(talkLine.textContent===text)dialog.hidden=true;},duration);
+ }
  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
  const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
  function record(override){
@@ -412,7 +429,7 @@ function makeMischiefActor(gltf){
    if(phase==='observer'){const s=brain.frame(dt,p,{active:simActive,shaking});apply(s,dt);return;}
    if(phase==='chase'){
     const s=brain.frame(dt,p,{active:simActive,shaking});apply(s,s.mode==='fall'&&!simActive?0:dt);
-    if(s.mode==='cry'){phase='cry';rescue.set(phase);record();}
+    if(s.mode==='cry'){phase='cry';rescue.set(phase);record();voices.boy('cry');}
    }else if(phase==='cry'){
     const s=brain.read();apply(s,dt);
     if(rescue.update(dt,{mode:'cry',illuminated:simActive&&illuminated()}).phase==='returning')beginReturn();
@@ -690,7 +707,7 @@ el('restartYes').onclick=()=>{
 };
 saveStatus();
 // Restore audio contexts when mobile browsers suspend them after a video or tab switch.
-function rearmAudio(){if(enabled){voices.unlock();}}
+function rearmAudio(){if(!entering){armAudio();}}
 window.addEventListener('pointerdown',rearmAudio,{capture:true,passive:true});
 window.addEventListener('touchend',rearmAudio,{capture:true,passive:true});
 window.addEventListener('click',rearmAudio,{capture:true,passive:true});
@@ -705,7 +722,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>movement.update(e,false));
 window.addEventListener('blur',()=>{movement.clear();releaseJoy();drag=null;});
-document.addEventListener('visibilitychange',()=>{quakeClock.setVisible(!document.hidden);if(document.hidden){if(enabled)saveNow();voices.stop();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();endAvatarSpeech();endAlone();stumble?.reset();clearQuakeVisual();}});
+document.addEventListener('visibilitychange',()=>{music.setVisible(!document.hidden);quakeClock.setVisible(!document.hidden);if(document.hidden){if(enabled)saveNow();voices.stop();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();endAvatarSpeech();endAlone();stumble?.reset();clearQuakeVisual();}});
 view.addEventListener('pointerdown',e=>{if(!enabled||unlock.active()||mischief?.isCinema()||cuteBusy()||drag||e.button>0)return;if(e.cancelable)e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{view.setPointerCapture(e.pointerId);}catch{}},{passive:false});
 view.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.008;pitch=clamp(pitch+(e.clientY-drag.y)*.006,-.19,1.05);drag.x=e.clientX;drag.y=e.clientY;});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(ev,e=>{if(drag?.id===e.pointerId)drag=null;});
@@ -726,7 +743,8 @@ document.addEventListener('selectionchange',clearGameSelection);
 worldRoot.addEventListener('selectstart',e=>{e.preventDefault();releaseJoy();drag=null;});
 worldRoot.addEventListener('contextmenu',e=>{e.preventDefault();releaseJoy();drag=null;});
 worldRoot.addEventListener('dragstart',e=>e.preventDefault());
-window.addEventListener('pagehide',()=>{if(enabled)saveNow();movement.clear();releaseJoy();drag=null;});
+window.addEventListener('pageshow',()=>music.setVisible(!document.hidden));
+window.addEventListener('pagehide',()=>{music.setVisible(false);if(enabled)saveNow();movement.clear();releaseJoy();drag=null;});
 function resize(){if(!renderer)return;const w=view.clientWidth,h=view.clientHeight;if(!(w&&h))return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=(w<h?59:52)+22*wide;camera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);
 function disk(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,30);g.addColorStop(0,'rgba(12,20,26,.42)');g.addColorStop(.45,'rgba(12,20,26,.32)');g.addColorStop(1,'rgba(12,20,26,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const m=new T.Mesh(new T.PlaneGeometry(.75,.75),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.rotation.x=-Math.PI/2;scene.add(m);return m;}
