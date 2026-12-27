@@ -1,0 +1,32 @@
+// Each new recovered conversation is recorded in the guidebook after the
+// dialogue closes. Wall cracks wait for the writing animation to finish.
+export const CRACK_LINE='おっと！今魔法の壁のどこかにヒビが入ったのではないですか？';
+export const CRACK_AFTER_DIALOG=.12, BOOK_REMARK_DELAY=1, WRITING_SECONDS=2.85;
+export function makeCrackNarration({learn,onCrack,onRemark,shouldWrite=()=>false,onWriteStart=()=>{},onWriteDone=()=>{},onWriteCancel=()=>{}}){
+ const pending=new Set(),remarks=[];
+ let quiet=0,writing=null;
+ function heard(key,revived){if(revived&&key&&writing?.key!==key)pending.add(key);}
+ function reset(){pending.clear();remarks.length=0;quiet=0;if(writing)onWriteCancel();writing=null;}
+ function finish(key){if(learn(key,true)){onCrack();remarks.push(BOOK_REMARK_DELAY);}}
+ function frame(dt,dialogVisible){
+  dt=Math.max(0,dt);
+  for(let i=remarks.length-1;i>=0;i--){
+   remarks[i]-=dt;
+   if(remarks[i]<=1e-7){remarks.splice(i,1);onRemark(CRACK_LINE);}
+  }
+  if(writing){
+   if(dialogVisible)return;
+   writing.time=Math.min(WRITING_SECONDS,writing.time+dt);
+   if(writing.time+1e-7>=WRITING_SECONDS){const key=writing.key;writing=null;onWriteDone(key);finish(key);quiet=0;}
+   return;
+  }
+  if(dialogVisible||!pending.size){quiet=0;return;}
+  quiet+=dt;if(quiet+1e-7<CRACK_AFTER_DIALOG)return;quiet=0;
+  while(pending.size){
+   const key=pending.values().next().value;pending.delete(key);
+   if(shouldWrite(key)){writing={key,time:0};onWriteStart(key);break;}
+   finish(key);
+  }
+ }
+ return {heard,frame,reset,writing:()=>writing?{...writing}:null};
+}

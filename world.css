@@ -1,0 +1,93 @@
+:root{font-family:system-ui,'Yu Gothic',Meiryo,sans-serif;color:#fff7de;background:#192b43;color-scheme:dark}*{box-sizing:border-box}body{margin:0;overflow:hidden}button{font:inherit}#world,#view,#view canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}#view{touch-action:none}#view canvas{display:block;cursor:grab}#view canvas:active{cursor:grabbing}.place,.actions,#instructions,.notice,.hint{position:absolute;z-index:2;margin:0}.place{top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));padding:12px 18px;border:1px solid #fff1c949;border-radius:15px;background:#162437de;pointer-events:none;max-width:calc(100vw - 26px)}.place h2{font-size:clamp(1.15rem,3vw,1.65rem);line-height:1.2;margin:.22rem 0}.place p{margin:0;color:#ffe3a9;font-size:.88rem}.place #location{color:#f3ecdc}.notice{top:50%;left:50%;transform:translate(-50%,-50%);width:min(85vw,400px);border:1px solid #fff1c94d;border-radius:22px;background:#182b41;padding:25px;text-align:center}.notice strong,.notice span{display:block}.notice strong{font-size:1.4rem;margin-bottom:8px}.actions{bottom:max(20px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.actions button{border:1px solid #fff1c96d;border-radius:13px;background:#142437e9;color:#fff2d3;min-height:46px;cursor:pointer;padding:8px 13px;font-size:.94rem}.actions button:hover,.actions button:focus-visible{outline:2px solid #ffda8b;outline-offset:1px}.actions button[aria-pressed=true]{background:#eac277;color:#221600;border-color:#ffe2a2}.actions button:disabled{opacity:.6;cursor:default}#instructions{bottom:78px;right:max(16px,env(safe-area-inset-right));background:#142437f3;border:1px solid #fff1c945;border-radius:15px;padding:16px;max-width:min(350px,calc(100% - 32px));font-size:.93rem;line-height:1.55}#instructions p:last-child{margin-bottom:0}.hint{bottom:max(27px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));background:#142437cf;border-radius:11px;padding:6px 11px;font-size:.88rem;pointer-events:none}.stick{display:none;position:absolute;z-index:3;left:max(17px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:100px;height:100px;border:1px solid #ffedac9a;background:#15243786;border-radius:50%;touch-action:none;user-select:none}.stick div{position:absolute;top:50%;left:50%;width:41px;height:41px;margin:-20.5px;background:#ffe3adba;border:1px solid #fff6d6;border-radius:50%;pointer-events:none}.goal{display:inline-flex;gap:.4em;margin-top:.3em;color:#ffe3a9!important}.goal b{display:inline-block;font-weight:500;transform-origin:center}[hidden]{display:none!important}@media (pointer:coarse){.stick{display:block}.hint{display:none}.actions{max-width:calc(100vw - 138px);gap:6px}.actions button{padding:8px 10px;font-size:.87rem;min-height:44px}#instructions{bottom:118px}}@media(max-width:650px){.hint{display:none}.place{padding:9px 13px}.actions{right:9px}.actions button{border-radius:10px}.stick{left:10px}}
+.quality{display:block;color:#ffe3a9;font-size:.8rem;margin-top:.25em}
+#gait{display:block;color:#ffe2a8;font-size:.83rem}#gait:empty{display:none}
+#edgeNotice{position:absolute;z-index:4;transform:translate(-50%,-110%);pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 14px;max-width:calc(100vw - 32px);border:1px solid #78969db8;border-radius:16px;background:#142c3bee;color:#e6f7fb;box-shadow:0 2px 14px #0a202459;white-space:nowrap}
+#edgeNotice strong,#edgeNotice span{display:block}#edgeNotice strong{font-size:.96rem}#edgeNotice span{font-size:.83rem;color:#c0d4dd;margin-top:2px}
+#edgeNotice i{display:block;width:9px;height:9px;transform:rotate(45deg);border:1px solid #aac1ca91}
+body.entering .place,body.entering .actions,body.entering .stick,body.entering .hint{visibility:hidden}
+#opening{position:absolute;z-index:5;inset:0;overflow:hidden;display:grid;grid-template-rows:1fr auto;align-items:start;background:#122d3c;color:#fff4df;opacity:1;transition:opacity .48s ease;isolation:isolate}
+#opening.fade{opacity:0;pointer-events:none}
+#flyIn{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#122d3c;pointer-events:none;z-index:-2}
+#opening::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(180deg,#0e29388f,transparent 26%,transparent 57%,#0b1c2aed)}
+.opening-heading{margin:max(28px,env(safe-area-inset-top)) clamp(18px,5vw,66px) 0;text-shadow:0 1px 8px #0d222c}
+.opening-heading p{font-size:.95rem;color:#ffe7b1;margin:0 0 .32rem}
+.opening-heading h1{font-size:clamp(1.85rem,4vw,3.4rem);line-height:1.15;margin:0;letter-spacing:.045em}
+.opening-copy{max-width:100%;justify-self:center;text-align:center;padding:0 20px max(32px,env(safe-area-inset-bottom));text-shadow:0 1px 7px #000}
+.opening-copy p{font-size:clamp(1rem,2vw,1.32rem);line-height:1.7;margin:0 0 17px;text-wrap:balance}
+#opening button,.game-menu{font:inherit;min-height:46px;border:1px solid #ffdf9ab0;border-radius:10px;background:#eec67e;color:#252018;padding:10px 19px;cursor:pointer;text-decoration:none}
+#opening button:hover,#opening button:focus-visible,.game-menu:focus-visible{outline:2px solid #ffda8b;outline-offset:3px}
+.game-menu,#skipJourney{position:absolute;right:max(20px,env(safe-area-inset-right));background:#132837eb!important;color:#ffe4b1!important;font-size:.91rem!important}
+.game-menu{top:max(20px,env(safe-area-inset-top));display:grid;place-items:center}
+#skipJourney{bottom:max(20px,env(safe-area-inset-bottom))}
+#opening.flying .opening-heading,#opening.flying .opening-copy,#opening.flying .game-menu,#opening.flying::after{visibility:hidden}
+#instructions a{color:#ffe1a0}
+@media(max-width:520px){.opening-heading{margin-top:max(30px,env(safe-area-inset-top))}.game-menu{right:13px;padding:8px 9px;min-height:42px}}
+@media(prefers-reduced-motion:reduce){#opening{transition:none}}
+
+/* The rendered world rocks diagonally, but controls/dialogue stay stable.
+   Clip at the viewport; the computed uniform overscan covers every edge. */
+#world.quake #view canvas{transform:translate3d(var(--quake-x,0px),var(--quake-y,0px),0) rotate(var(--quake-roll,0deg)) scale(var(--quake-scale,1));transform-origin:center;will-change:transform}
+#quakeCue{position:absolute;top:max(19px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:3;margin:0;pointer-events:none;padding:8px 12px;border:1px solid #ffe19f62;border-radius:10px;color:#ffe2a3;background:#172a3fef;font-weight:bold}
+#quakeCue span{display:block;font-size:.73rem;color:#f5e8c6;font-weight:normal}
+#quakeAudio{min-height:44px;padding:7px 11px;background:#192f44;color:#ffe6ab;border-radius:8px;border:1px solid #ffe19f70;cursor:pointer}
+#quakeAudio:focus-visible{outline:2px solid #ffda8b;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#world.quake #view canvas{transform:none}}
+
+/* Compact controls: location only, independent action buttons beside the analog stick. */
+.place{padding:9px 13px}
+.place #location{font-size:clamp(.94rem,3.8vw,1.08rem);line-height:1.4}
+.actions{flex-wrap:nowrap}
+.actions #light,.actions #talk{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stick.at-run #knob{background:#ffe09c;border-color:#fff3cf}
+.dialogue{
+ position:absolute;z-index:3;left:max(16px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 52px);
+ width:min(410px,calc(100% - 32px));margin:0;padding:12px 15px;border:1px solid #ffe1a669;border-radius:13px;background:#142437ef;color:#fff1d7;
+ text-align:left;pointer-events:none;box-shadow:0 2px 12px #101e2e43
+}
+.dialogue strong{display:block;font-size:.81rem;font-weight:600;color:#ffdfa0;margin:0 0 4px}
+.dialogue p{margin:0;font-size:1rem;line-height:1.58}
+#instructions{max-height:calc(100% - 128px);overflow:auto}
+@media(pointer:coarse){
+ .actions{max-width:calc(100% - 122px);gap:5px}
+ .actions button{white-space:nowrap;min-width:46px;padding:8px clamp(7px,2vw,13px);min-height:48px}
+}
+@media(max-width:355px) and (pointer:coarse){
+ .actions button{padding-inline:7px;min-width:43px}
+}
+
+/* iOS Safari also needs the prefixed setting on the entire game UI, not just
+   the joystick. Preserve ordinary button/link clicks and guide scrolling. */
+html,body{overscroll-behavior:none}
+#world,#world *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#world img,#world video{-webkit-user-drag:none}
+#view,#joystick,#joystick *{touch-action:none;-webkit-touch-callout:none}
+#instructions{touch-action:pan-y;overscroll-behavior:contain}
+
+/* The introduction is a small in-world cutscene, without playable controls. */
+body.story-intro .place,body.story-intro .actions,body.story-intro .stick,body.story-intro #instructions{visibility:hidden}
+#storyIntro{position:absolute;z-index:4;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;padding:12px max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.story-card{pointer-events:auto;width:min(780px,100%);padding:clamp(13px,2vw,24px);background:linear-gradient(130deg,#203344f5,#142437f5);border:1px solid #e9ce91;box-shadow:0 6px 30px #0c172a60;border-radius:16px;display:grid;grid-template-columns:1fr auto;gap:6px 14px;color:#fff4df}
+.story-card strong{font-size:.86rem;color:#ffdf9e;grid-column:1/-1;letter-spacing:.04em}
+.story-card p{grid-column:1/-1;margin:0;font-size:clamp(.98rem,2.4vw,1.12rem);line-height:1.7;overflow-wrap:anywhere;min-height:2.7em}
+#storyNext{grid-column:2;min-height:44px;border-radius:9px;padding:8px 20px;border:1px solid #ffdf9a99;background:#eec67e;color:#252018;cursor:pointer}
+#storyNext:disabled{opacity:.5;cursor:default}
+#storyNext:focus-visible{outline:2px solid #ffdc8f;outline-offset:3px}
+@media(max-height:440px){.story-card{padding:10px 14px;gap:3px 8px}.story-card p{font-size:.9rem;line-height:1.35}.story-card strong{font-size:.75rem}#storyNext{min-height:35px;padding:5px 15px}}
+
+/* The book's remark has its own panel; it never overwrites a resident's words. */
+.guide-remark{left:50%;top:auto;bottom:max(128px,calc(env(safe-area-inset-bottom) + 112px));transform:translateX(-50%);width:min(520px,calc(100% - 32px));border-color:#c8a1f3b3;background:#27223ced;z-index:4}
+.guide-remark strong{color:#e6cbff}
+
+#saveStatus{font-size:.82rem;color:#d4e7d9}
+#restartGame,#restartYes,#restartNo{min-height:44px;padding:8px 12px;color:#fff0dc;background:#263b4b;border-radius:8px;border:1px solid #e3c4937a;cursor:pointer}
+#restartConfirm{padding:8px 12px;border:1px solid #f1ad9c80;background:#382d35df;border-radius:9px}
+#restartConfirm p{margin:0 0 10px}
+#restartYes{color:#fff5ed;background:#803f39;border-color:#f8c0ac}
+
+body.wall-unlock .place,body.wall-unlock .actions,body.wall-unlock .stick,body.wall-unlock #instructions{visibility:hidden}
+#unlockScene{position:absolute;z-index:4;inset:auto 0 0;display:flex;justify-content:center;pointer-events:none;padding:12px max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#unlockScene[hidden]{display:none}
+.unlock-card{width:min(650px,100%);background:linear-gradient(130deg,#342a4bf5,#231a39f5);border-color:#d9b9ff;color:#fff2df}
+.unlock-card strong{color:#e3c7ff}.unlock-card p{min-height:0;font-size:clamp(1.02rem,2.5vw,1.24rem)}
+
+#talkLine,#unlockText{white-space:pre-line}
