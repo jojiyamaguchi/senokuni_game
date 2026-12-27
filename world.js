@@ -5,7 +5,7 @@ import {makeShellClosure,SHELL_RETURN} from './shell-closure.mjs?v=55';
 import {SoftwareRenderer} from './software.js?v=99';
 import {STARTER_FATIGUE,STARTER_REVIVED,starterHint} from './starter-dialogue.mjs?v=48';
 import {makeProgress} from './progress.mjs?v=118-public';
-import {makeCrackNarration,WRITING_SECONDS} from './crack-narration.mjs?v=102';
+import {makeCrackNarration,WRITING_SECONDS} from './crack-narration.mjs?v=122';
 import {writingBookFrame} from './book-writing.mjs?v=73';
 import {makeGuidebook} from './guidebook.mjs?v=93';
 import {makeIntroSequence,makeIntroPose,introBookFrame,makeBookDeparture} from './guidebook-intro.mjs?v=91';
@@ -752,6 +752,8 @@ function disk(){const c=document.createElement('canvas');c.width=c.height=64;con
 // the key's thrust hits it. Save only finished world facts (not camera state).
 function beginUnlock(hit){
  if(!unlock.begin(hit))return;
+ // The player has already found the crack; do not announce it after the cutscene.
+ crackNarration.cancelRemark();
  const p=pivot.position,back=new T.Vector3(hit.x,ground,hit.z).addScaledVector(new T.Vector3(hit.nx,0,hit.nz),1.05);
  const h=nav.floor(back.x,back.z,ground,.6,.6);if(h!==null)back.y=h;
  const angle=Math.atan2(-hit.nx,-hit.nz),dir=camera.getWorldDirection(new T.Vector3());

@@ -7,7 +7,10 @@ export function makeCrackNarration({learn,onCrack,onRemark,shouldWrite=()=>false
  const pending=new Set(),remarks=[];
  let quiet=0,writing=null;
  function heard(key,revived){if(revived&&key&&writing?.key!==key)pending.add(key);}
- function reset(){pending.clear();remarks.length=0;quiet=0;if(writing)onWriteCancel();writing=null;}
+ // A successful touch starts the wall-unlock cutscene. Discard only the delayed
+ // crack announcement, not pending knowledge, writing, or the next gate.
+ function cancelRemark(){remarks.length=0;}
+ function reset(){pending.clear();cancelRemark();quiet=0;if(writing)onWriteCancel();writing=null;}
  function finish(key){if(learn(key,true)){onCrack();remarks.push({time:BOOK_REMARK_DELAY,line:key==='mischiefRescued'?MISCHIEF_CRACK_LINE:CRACK_LINE});}}
  function frame(dt,dialogVisible){
   dt=Math.max(0,dt);
@@ -29,5 +32,5 @@ export function makeCrackNarration({learn,onCrack,onRemark,shouldWrite=()=>false
    finish(key);
   }
  }
- return {heard,frame,reset,writing:()=>writing?{...writing}:null};
+ return {heard,frame,reset,cancelRemark,writing:()=>writing?{...writing}:null};
 }
