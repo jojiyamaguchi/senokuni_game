@@ -1,11 +1,14 @@
 // Short wordless samples, independent of the dialogue text.
+export const juvenilePitch=scale=>Math.max(.46,Math.min(1.48,.90*Math.pow(Math.max(.1,scale),-.38)));
 export const voiceFile=(sex,revived,rng=Math.random)=>{
  if(!['male','female'].includes(sex))return null;
  return sex+'_'+(revived?'cheerful':'tired')+'_'+String(Math.min(3,1+Math.floor(Math.max(0,rng())*3))).padStart(2,'0')+'.wav';
 };
+export const guidebookVoiceFile=(rng=Math.random)=>'guidebook-0'+Math.min(5,1+Math.floor(Math.max(0,rng())*5))+'.wav';
+const bookFiles=Array.from({length:5},(_,i)=>'guidebook-0'+(i+1)+'.wav');
 const files=['male','female'].flatMap(s=>['tired','cheerful'].flatMap(e=>[1,2,3].map(i=>s+'_'+e+'_0'+i+'.wav')));
-export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall=()=>{},reportCrack=()=>{},Audio=globalThis.AudioContext||globalThis.webkitAudioContext,load=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage}={}){
- let ctx,out,current,crackBuffer=null,sequence=0,muted=false,footfallSource=null,impactSerial=0,footfallMuted=false;
+export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall=()=>{},reportCrack=()=>{},reportMischief=()=>{},Audio=globalThis.AudioContext||globalThis.webkitAudioContext,load=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage}={}){
+ let ctx,out,current,pendingFile=null,crackBuffer=null,sequence=0,muted=false,footfallSource=null,impactSerial=0,footfallMuted=false,effectSerial=0;const effects=new Set();
  const raw=new Map(),buffers=new Map();
  try{muted=storage?.getItem('backlands-voices-muted')==='yes';footfallMuted=storage?.getItem('backlands-footfall-muted')==='yes';}catch{}
  // preload all 12 short samples, but no sound until the player talks.
@@ -13,13 +16,14 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
   if(!raw.has(file))raw.set(file,Promise.resolve().then(()=>load('./voices/'+file)).then(r=>{if(!r.ok)throw Error('audio '+r.status);return r.arrayBuffer();}).catch(()=>{raw.delete(file);return null;}));
   return raw.get(file);
  }
- function preload(){if(load)for(const f of [...files,'footfall-reverb.wav','wall-crack.wav'])prepare(f);}
+ function preload(){if(load)for(const f of [...files,...bookFiles,'guidebook-distress.wav','juvenile-01.wav','juvenile-02.wav','juvenile-03.wav','footfall-reverb.wav','wall-crack.wav','mischief-roll.wav','mischief-impact.wav'])prepare(f);}
  function unlock(){
   if(!Audio||(muted&&footfallMuted))return;
   try{
    if(!ctx){ctx=new Audio();out=ctx.createGain();out.gain.value=.78;out.connect(ctx.destination);}
    if(!footfallMuted&&load)decode('footfall-reverb.wav');
    if(load&&!crackBuffer)decode('wall-crack.wav').then(b=>{if(b)crackBuffer=b;});
+   if(load){decode('guidebook-distress.wav');decode('mischief-roll.wav');decode('mischief-impact.wav');}
    if(ctx.state!=='running')return ctx.resume().catch(()=>{});
   }catch{}
  }
@@ -31,19 +35,25 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
   return buffers.get(f);
  }
  function stop(){
-  sequence++;
+  sequence++;pendingFile=null;
   if(current){try{current.stop();current.disconnect();}catch{}current=null;}
   report(null);
  }
  function play(sex,revived){
-  stop();if(muted||!load)return null;
-  let f=voiceFile(sex,revived,rng);if(!f)return null;
+  return playFile(voiceFile(sex,revived,rng));
+ }
+ function juvenile(index,scale=1){return playFile('juvenile-0'+(index+1)+'.wav',juvenilePitch(scale));}
+ function guidebook(){return playFile(guidebookVoiceFile(rng));}
+ function guidebookDistress(){return playFile('guidebook-distress.wav');}
+ function stopGuidebook(){if(pendingFile?.startsWith('guidebook-'))stop();}
+ function playFile(f,rate=1){
+  stop();if(muted||!load||!f)return null;
   let resume=unlock();if(!ctx)return f;
-  let n=sequence;
+  pendingFile=f;let n=sequence;
   Promise.all([decode(f),resume]).then(([buffer])=>{
    if(n!==sequence||!buffer||muted||ctx.state!=='running')return;
-   const src=ctx.createBufferSource();src.buffer=buffer;src.connect(out);current=src;
-   src.onended=()=>{try{src.disconnect();}catch{}if(current===src){current=null;report(null);}};
+   const src=ctx.createBufferSource();src.buffer=buffer;if(src.playbackRate)src.playbackRate.value=rate;src.connect(out);current=src;
+   src.onended=()=>{try{src.disconnect();}catch{}if(current===src){current=null;pendingFile=null;report(null);}};
    src.start();report(f);
   }).catch(()=>{});
   return f;
@@ -77,7 +87,20 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
   if(crackBuffer&&ctx.state==='running'){try{start(crackBuffer);}catch{}return;}
   Promise.all([decode('wall-crack.wav'),resume]).then(([buffer])=>start(buffer)).catch(()=>{});
  }
+ function stopMischief(){effectSerial++;for(const src of effects){try{src.stop();src.disconnect();}catch{}}effects.clear();}
+ function mischief(kind){
+  if(!['roll','impact'].includes(kind)||!load||muted&&footfallMuted)return;
+  const resume=unlock();if(!ctx)return;
+  const serial=effectSerial,stamp=performance.now(),file='mischief-'+kind+'.wav';
+  Promise.all([decode(file),resume]).then(([buffer])=>{
+   if(!buffer||serial!==effectSerial||ctx.state!=='running'||(muted&&footfallMuted)||performance.now()-stamp>650)return;
+   const src=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=kind==='impact'?.82:.69;
+   src.buffer=buffer;src.connect(gain);gain.connect(out);effects.add(src);
+   src.onended=()=>{try{src.disconnect();gain.disconnect();}catch{}effects.delete(src);};
+   src.start();reportMischief(kind);
+  }).catch(()=>{});
+ }
  function toggleFootfall(){footfallMuted=!footfallMuted;if(footfallMuted)stopFootfall();else unlock();try{storage?.setItem('backlands-footfall-muted',footfallMuted?'yes':'no');}catch{}return footfallMuted;}
  function toggle(){muted=!muted;if(muted)stop();else unlock();try{storage?.setItem('backlands-voices-muted',muted?'yes':'no');}catch{}return muted;}
- return {preload,unlock,play,stop,toggle,isMuted:()=>muted,footfall,crack,stopFootfall,toggleFootfall,isFootfallMuted:()=>footfallMuted};
+ return {preload,unlock,play,juvenile,guidebook,guidebookDistress,stopGuidebook,stop,toggle,isMuted:()=>muted,footfall,crack,mischief,stopMischief,stopFootfall,toggleFootfall,isFootfallMuted:()=>footfallMuted};
 }

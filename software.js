@@ -74,8 +74,8 @@ export class SoftwareRenderer{
      const determinant=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);
      // Resident garments are double-sided glTF surfaces. Cull only degenerate
      // triangles so the CPU renderer uses the same visible layers as WebGL.
-     const doubleResident=o.userData.stationaryResident&&o.material.side===T.DoubleSide;
-     if(o.userData.groundGuideAlpha||doubleResident ? Math.abs(determinant)<.04 : determinant<.23)continue;
+     const doubleResident=(o.userData.stationaryResident||o.userData.movingResident)&&o.material.side===T.DoubleSide;
+     if(o.userData.groundGuideAlpha||o.userData.groundDrapedRoad||doubleResident ? Math.abs(determinant)<.04 : determinant<.23)continue;
      q=[ax,ay,1/za,bx,by,1/zb,dx,dy,1/zc];
     }
     const depth=(za+zb+zc)/3;

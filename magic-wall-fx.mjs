@@ -1,5 +1,5 @@
 import {makeBoundaryLine} from './boundary-line.mjs?v=42';
-import {MAGIC_WALL_HEIGHT,STARTER_CRACK} from './magic-wall.mjs?v=67';
+import {MAGIC_WALL_HEIGHT,STARTER_CRACK} from './magic-wall.mjs?v=110';
 export function makeMagicWallDisplay(T,gate){
  const root=new T.Group();root.name='Enchanted barrier '+(gate.id??'starter');
  const style={name:'魔法の壁：'+(gate.id??'starter'),height:MAGIC_WALL_HEIGHT,color:'#a75cff',glow:'#a25aff',core:'#b97aff'};

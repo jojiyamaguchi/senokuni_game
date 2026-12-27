@@ -1,6 +1,6 @@
 // Stationary standing residents turn in place to the person speaking to them.
 // Seated residents never change their pose or root heading.
-export function makeResidentFacing(root,seated=false){
+export function makeResidentFacing(root,seated=false,returnHome=false){
  const initial=root.rotation.y;
  let tracking=false,target=null;
  function bearing(player){
@@ -14,13 +14,13 @@ export function makeResidentFacing(root,seated=false){
   const angle=bearing(player);if(angle===null)return;
   tracking=true;target=angle;
  }
- function stop(){tracking=false;}
+ function stop(){tracking=false;if(returnHome&&!seated)target=initial;}
  function reset(){tracking=false;target=null;root.rotation.y=initial;}
  function frame(dt,player,blocked=false){
   if(seated||blocked||target===null||!(dt>0))return;
   if(tracking){
    const d=player?Math.hypot(player.x-root.position.x,player.z-root.position.z):Infinity;
-   if(d>3.1)tracking=false;
+   if(d>3.1)stop();
    else{const angle=bearing(player);if(angle!==null)target=angle;}
   }
   const delta=Math.atan2(Math.sin(target-root.rotation.y),Math.cos(target-root.rotation.y));

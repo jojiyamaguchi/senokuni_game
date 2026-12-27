@@ -1,18 +1,19 @@
 // Each new recovered conversation is recorded in the guidebook after the
 // dialogue closes. Wall cracks wait for the writing animation to finish.
 export const CRACK_LINE='おっと！今魔法の壁のどこかにヒビが入ったのではないですか？';
+export const MISCHIEF_CRACK_LINE='やれやれ…ヒビからずいぶん遠くに来ちゃいましたが、割れたみたいですよー…。ふぅ。';
 export const CRACK_AFTER_DIALOG=.12, BOOK_REMARK_DELAY=1, WRITING_SECONDS=2.85;
 export function makeCrackNarration({learn,onCrack,onRemark,shouldWrite=()=>false,onWriteStart=()=>{},onWriteDone=()=>{},onWriteCancel=()=>{}}){
  const pending=new Set(),remarks=[];
  let quiet=0,writing=null;
  function heard(key,revived){if(revived&&key&&writing?.key!==key)pending.add(key);}
  function reset(){pending.clear();remarks.length=0;quiet=0;if(writing)onWriteCancel();writing=null;}
- function finish(key){if(learn(key,true)){onCrack();remarks.push(BOOK_REMARK_DELAY);}}
+ function finish(key){if(learn(key,true)){onCrack();remarks.push({time:BOOK_REMARK_DELAY,line:key==='mischiefRescued'?MISCHIEF_CRACK_LINE:CRACK_LINE});}}
  function frame(dt,dialogVisible){
   dt=Math.max(0,dt);
   for(let i=remarks.length-1;i>=0;i--){
-   remarks[i]-=dt;
-   if(remarks[i]<=1e-7){remarks.splice(i,1);onRemark(CRACK_LINE);}
+   remarks[i].time-=dt;
+   if(remarks[i].time<=1e-7){const {line}=remarks.splice(i,1)[0];onRemark(line);}
   }
   if(writing){
    if(dialogVisible)return;

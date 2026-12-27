@@ -26,9 +26,9 @@ export function makeTalkTiming(random=Math.random,patternCount=2){
  return {begin,frame,cancel};
 }
 
-export function makeTalkPose(root){
+export function makeTalkPose(root,{protectedSide=null}={}){
  const get=name=>root.getObjectByName(name)??root.getObjectByName(name.replaceAll('.',''));
- const arms=['L','R'].map((side,i)=>({u:get('Upper.'+side),f:get('Fore.'+side),h:get('Hand.'+side),sign:i?-1:1}));
+ const arms=['L','R'].filter(side=>side!==protectedSide).map(side=>({u:get('Upper.'+side),f:get('Fore.'+side),h:get('Hand.'+side),sign:side==='R'?-1:1}));
  const head=get('Head');
  const edited=[...arms.flatMap(a=>[a.u,a.f]),head].filter(o=>o?.parent).map(b=>({b,rest:new Quaternion()}));
  const a=new Vector3(),b=new Vector3(),c=new Vector3(),wrist=new Vector3(),elbow=new Vector3(),

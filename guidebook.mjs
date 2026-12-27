@@ -1,4 +1,5 @@
 import {writingStroke} from './book-writing.mjs?v=73';
+import {COVER_PIXELS} from './guidebook-cover-palette.mjs?v=93';
 // Follower rendered using the approved runic-cover design, hinged covers and a flexible binding.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -60,7 +61,7 @@ export function makeGuidebookMotion({random=Math.random}={}){
  return {reset,frame};
 }
 
-export function makeGuidebook(T,{textures=null,random=Math.random}={}){
+export function makeGuidebook(T,{textures=null,random=Math.random,softwareFallback=false}={}){
  const motion=makeGuidebookMotion({random}),root=new T.Group();root.name='異世界ガイドブック';
  const model=new T.Group();model.rotation.x=-Math.PI/2;model.scale.setScalar(.17);root.add(model);
  const cloth=new T.MeshStandardMaterial({color:'#326e73',roughness:.84});
@@ -82,6 +83,18 @@ export function makeGuidebook(T,{textures=null,random=Math.random}={}){
   if(side===1){
    box(h,fallbackCover,x,0,-.409,2.22,2.98,.009);
    if(coverMat)plane(h,coverMat,x,0,-.416,2.22,2.98,Math.PI);
+   // The CPU renderer deliberately skips texture-mapped meshes. Paint the
+   // approved cover into a single vertex-colour mosaic for that mode only.
+   if(softwareFallback){
+    const W=26,H=35,verts=[],colors=[],col=new T.Color();
+    for(let row=0;row<H;row++)for(let colx=0;colx<W;colx++){
+     const i=(row*W+colx)*3;col.setRGB(COVER_PIXELS[i]/255,COVER_PIXELS[i+1]/255,COVER_PIXELS[i+2]/255,T.SRGBColorSpace);
+     const x0=x+1.11-colx*2.22/W,x1=x+1.11-(colx+1)*2.22/W,y0=1.49-row*2.98/H,y1=1.49-(row+1)*2.98/H,z=-.465;
+     // Both windings: the CPU renderer does not honour material sidedness.
+     for(const [a,b] of [[x0,y0],[x0,y1],[x1,y1],[x0,y0],[x1,y1],[x1,y0],[x1,y1],[x0,y1],[x0,y0],[x1,y0],[x1,y1],[x0,y0]]){verts.push(a,b,z);colors.push(col.r,col.g,col.b);}
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();toMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}),h,'Guidebook painted cover for CPU');
+   }
   }else{
    for(const a of [-1,1]){
     box(h,brass,x+a*1.05,0,-.412,.022,2.96,.012);

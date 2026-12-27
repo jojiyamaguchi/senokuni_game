@@ -42,6 +42,11 @@ export function makeIntroPose(avatar){
    delta.setFromEuler(euler.set(x*weight,y*weight,z*weight));
    b.quaternion.premultiply(parent.clone().multiply(delta).multiply(parent.clone().invert())).normalize();b.updateMatrix();
   };
+  if(style==='surprise'){
+   const up=smooth(time/.16)*(1-.30*smooth((time-1.5)/1.4));turn('Lantern',-.17,0,0,up);
+   for(const s of ['L','R']){const sign=s==='L'?1:-1;turn('Arm.'+s,-.40,0,sign*2.10,up);turn('Forearm.'+s,-.52,0,sign*.30,up);turn('Hand.'+s,.12,0,sign*.13,up);}
+   return;
+  }
   if(style==='tilt'){turn('Lantern',-.07,.13,-.33);return;}
   if(style==='exasperated'){
    const sigh=smooth((time-.12)/.55),drop=smooth((time-.8)/.65);

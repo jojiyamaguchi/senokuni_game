@@ -91,3 +91,12 @@ body.wall-unlock .place,body.wall-unlock .actions,body.wall-unlock .stick,body.w
 .unlock-card strong{color:#e3c7ff}.unlock-card p{min-height:0;font-size:clamp(1.02rem,2.5vw,1.24rem)}
 
 #talkLine,#unlockText{white-space:pre-line}
+
+/* Small local comic impact: the island view jolts, not the controls. */
+#world.boy-impact:not(.quake) #view canvas{transform:translate3d(0,var(--boy-impact-y,0px),0) scale(var(--boy-impact-scale,1));transform-origin:center;will-change:transform}
+@media (prefers-reduced-motion:reduce){#world.boy-impact:not(.quake) #view canvas{transform:none}}
+
+/* Hearts are projected from the fallen book into the view, including the CPU renderer. */
+.cute-hearts{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.cute-hearts[hidden],.cute-hearts span[hidden]{display:none}
+.cute-hearts span{position:absolute;display:block;color:#f594b8;font-size:clamp(28px,5.8vw,54px);line-height:1;text-shadow:0 0 10px #ffb6d2aa;will-change:transform,opacity}

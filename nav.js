@@ -1,4 +1,5 @@
 import {shellClosed} from './shell-closure.mjs?v=55';
+import {FARM_NAV_SPEC,FARM_NAV_CELLS} from './farm-nav-repair.mjs?v=1';
 // A compact layered grid adds actual GLB-derived terrain, stairs and decks.
  // Legacy authored navigation remains the fast, precise base for the original routes.
 export function makeIslandGrid(spec,buffer){
@@ -7,12 +8,15 @@ export function makeIslandGrid(spec,buffer){
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==offsetBytes+entries*2)throw Error('Invalid island navigation grid');
  const offsets=new Uint32Array(buffer,0,nx*nz+1),heights=new Int16Array(buffer,offsetBytes,entries);
  if(offsets[0]!==0||offsets[offsets.length-1]!==entries)throw Error('Invalid island navigation offsets');
+ const repaired=new Map();
+ if(Object.entries(FARM_NAV_SPEC).every(([k,v])=>spec[k]===v))for(let k=0;k<FARM_NAV_CELLS.length;k+=2)repaired.set(FARM_NAV_CELLS[k],FARM_NAV_CELLS[k+1]/100);
  function candidates(x,z,visit){
   const i=Math.floor((x-x0)/step),j=Math.floor((z-z0)/step);
   if(i<0||j<0||i>=nx||j>=nz)return;
   const cell=j*nx+i;for(let k=offsets[cell];k<offsets[cell+1];k++)visit(heights[k]/100);
+  if(repaired.has(cell))visit(repaired.get(cell));
  }
- return {candidates,count:entries};
+ return {candidates,count:entries+repaired.size};
 }
 export function makeNav(data,world,grid=null){
  const raw=[...(data.navTriangles||data.triangles||[])];
@@ -42,6 +46,29 @@ export function makeNav(data,world,grid=null){
  function isDeckOpening(x,z,y){
   for(const o of stairOpenings){if(Math.abs(y-o.top)>.095)continue;const dx=x-o.cx,dz=z-o.cz,r2=dx*dx+dz*dz;if(r2<o.holeInner**2||r2>o.holeOuter**2)continue;const a=((o.direction*(Math.atan2(dz,dx)-o.start))%tau+tau)%tau;if(a<o.span)return true;}return false;
  }
+ // The paving is an overlay, not new permission to walk. Correct only
+ // a selected residential-tier floor inside the draped road footprint.
+ const roadMap=new Map();
+ for(const t of data.residentialRoadSurface??[]){
+  const [x,y,z,bx,by,bz,cx,cy,cz]=t;
+  const ux=bx-x,uz=bz-z,vx=cx-x,vz=cz-z,det=ux*vz-uz*vx;
+  if(Math.abs(det)<1e-8)continue;
+  const r=[x,y,z,ux,uz,vx,vz,by-y,cy-y,1/det];
+  for(let i=Math.floor(Math.min(x,bx,cx)/size);i<=Math.floor(Math.max(x,bx,cx)/size);i++)for(let j=Math.floor(Math.min(z,bz,cz)/size);j<=Math.floor(Math.max(z,bz,cz)/size);j++){
+   const k=key(i,j);if(!roadMap.has(k))roadMap.set(k,[]);roadMap.get(k).push(r);
+  }
+ }
+ function roadHeight(x,z,base,h,up,down){
+  if(base===null||base< -13.36||base> -12.84)return base;
+  let top=null;
+  for(const [ax,ay,az,ux,uz,vx,vz,dy,ey,inv] of roadMap.get(key(Math.floor(x/size),Math.floor(z/size)))||[]){
+   const X=x-ax,Z=z-az,u=(X*vz-Z*vx)*inv,v=(ux*Z-uz*X)*inv;
+   if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+   const y=ay+u*dy+v*ey;if(top===null||y>top)top=y;
+  }
+  if(top===null||top-h>up||h-top>down)return base;
+  return top;
+ }
  function floor(x,z,h,up=.34,down=.43,highest=false){let nearest=null,best=Infinity,stairNearest=null,stairBest=Infinity;
   for(const [ax,ay,az,ux,uz,vx,vz,dy,ey,inv,stair] of map.get(key(Math.floor(x/size),Math.floor(z/size)))||[]){
    const X=x-ax,Z=z-az,u=(X*vz-Z*vx)*inv,v=(ux*Z-uz*X)*inv;if(u<-.0001||v<-.0001||u+v>1.0001)continue;
@@ -60,7 +87,7 @@ export function makeNav(data,world,grid=null){
    if(highest?nearest!==null&&y<=nearest:Math.abs(d)>=best)return;
    nearest=y;best=Math.abs(d);
   });
-  return nearest;
+  return roadHeight(x,z,nearest,h,up,down);
  }
  const posts=data.postObstacles??[];
  const site=data.constructionFence??[];
