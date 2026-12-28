@@ -20,6 +20,7 @@ import {makeQuakeClock,quakeVisualFrame} from './quake.mjs?v=97';
 import {makeStumble} from './quake-avatar.mjs?v=11';
 import {bindTouchAction} from './touch-actions.mjs?v=10';
 import {bindJoystick} from './joystick.mjs?v=27';
+import {makeResidentBlink} from './resident-blink.mjs?v=123-public';
 import {makeResidentFacing} from './resident-facing.mjs?v=74';
 import {makeResidentState} from './resident-state.mjs?v=62';
 import {makeFatiguePosture,fatigueWeight,relaxedArmWeight} from './resident-posture.mjs?v=14';
@@ -35,10 +36,10 @@ import {DISTRICT_CHASE_RANKS} from './mischief-district-ranks.mjs?v=94';
 import {KIDNAP_LINE,CRY_LINE,RETURN_LINE,KNOWLEDGE_LINE,KNOWLEDGE_KEY,KIDNAP_TIMING,RETURN_TIMING,makeRescueState} from './mischief-story.mjs?v=91';
 import {RESIDENTIAL_WOMAN_CRACK,FARM_STAIR_CRACK} from './residential-stages.mjs?v=100';
 import {makeBgm} from './bgm.mjs?v=2';
-import {makeResidentVoices} from './resident-voices.mjs?v=120';
+import {makeResidentVoices} from './resident-voices.mjs?v=123-public';
 import {cuteFrame,cuteHearts,CUTE_LINES,CUTE_TIMING} from './juvenile-cute.mjs?v=1';
-import {makeJuveniles} from './juveniles.mjs?v=118-public';
-import {FARM_GUIDE_PROFILE} from './farm-guide.mjs?v=107';
+import {makeJuveniles} from './juveniles.mjs?v=123-public';
+import {FARM_GUIDE_PROFILE} from './farm-guide.mjs?v=123-public';
 const avatarSpeech=makeTalkTiming(Math.random,3),aloneTiming=makeAloneTiming();
 let avatarTalk,alonePose,avatarTalkTarget=null;
 const el=id=>document.getElementById(id),view=el('view'),msg=el('msg');
@@ -207,8 +208,9 @@ function makeMischiefActor(gltf){
  const obstacles=residents.map(r=>r.point);
  let brain=makeMischiefObserver(nav,{obstacles}),phase='observer',current=null;
  const rescue=makeRescueState();let cinema=null,returnSource=null;
- const chest=root.getObjectByName('Chest'),upper=root.getObjectByName('Upper.L'),fore=root.getObjectByName('Fore.L'),hand=root.getObjectByName('Hand.L');
- const carryBones=[upper,fore,hand,root.getObjectByName('Upper.R'),root.getObjectByName('Fore.R'),root.getObjectByName('Hand.R')].filter(Boolean),carryRestore=carryBones.map(b=>b.quaternion.clone());let carryApplied=false;
+ const bone=name=>root.getObjectByName(name)??root.getObjectByName(name.replaceAll('.',''));
+ const chest=bone('Chest'),upper=bone('Upper.L'),fore=bone('Fore.L'),hand=bone('Hand.L');
+ const carryBones=[upper,fore,hand,bone('Upper.R'),bone('Fore.R'),bone('Hand.R')].filter(Boolean),carryRestore=carryBones.map(b=>b.quaternion.clone());let carryApplied=false;
  const chestQ=new T.Quaternion(),carryCenter=new T.Vector3();
  function clearCarry(){if(carryApplied){carryBones.forEach((b,i)=>{b.quaternion.copy(carryRestore[i]);b.updateMatrix();});carryApplied=false;}}
  function pointBone(b,child,target){
@@ -230,7 +232,7 @@ function makeMischiefActor(gltf){
  function grabPose(book,amount){
   if(!book||!chest)return;carryBones.forEach((b,i)=>carryRestore[i].copy(b.quaternion));carryApplied=true;
   const target=new T.Vector3(book.pos.x,book.pos.y,book.pos.z);
-  for(const side of ['L','R']){const a=root.getObjectByName('Upper.'+side),m=root.getObjectByName('Fore.'+side),w=root.getObjectByName('Hand.'+side);if(!a||!m||!w)continue;
+  for(const side of ['L','R']){const a=bone('Upper.'+side),m=bone('Fore.'+side),w=bone('Hand.'+side);if(!a||!m||!w)continue;
    const sign=side==='L'?1:-1,point=target.clone().add(new T.Vector3(sign*.18,0,.04));const shoulder=a.getWorldPosition(new T.Vector3());
    const raised=m.getWorldPosition(new T.Vector3()).lerp(shoulder.clone().lerp(point,.48),amount);pointBone(a,m,raised);pointBone(m,w,w.getWorldPosition(new T.Vector3()).lerp(point,amount));
   }
@@ -266,7 +268,7 @@ function makeMischiefActor(gltf){
  if(clips.Fall){clips.Fall.setLoop(T.LoopOnce,1);clips.Fall.clampWhenFinished=true;}
  // A small pool of bright blue droplets. Their origin follows the animated
  // eye positions, including the head bob and body motion of the sobbing pose.
- const head=root.getObjectByName('Head'),origin=new T.Vector3(),direction=new T.Vector3(),tearGroup=new T.Group();
+ const head=bone('Head'),boyBlink=makeResidentBlink(root,count=>worldRoot.dataset.mischiefBlink=String(count)),origin=new T.Vector3(),direction=new T.Vector3(),tearGroup=new T.Group();
  tearGroup.name='いたずらっ子の涙';scene.add(tearGroup);tearGroup.visible=false;
  const tearMaterial=new T.MeshStandardMaterial({color:0x76dfff,emissive:0x32bce8,emissiveIntensity:.72,roughness:.25});
  const dropGeo=new T.SphereGeometry(1,8,6),drops=[];
@@ -277,7 +279,7 @@ function makeMischiefActor(gltf){
   tearTime+=dt;root.updateMatrixWorld(true);
   for(let i=0;i<drops.length;i++){
    const t=(tearTime*1.55+i*.137)%1,side=i%2?1:-1,o=drops[i];
-   origin.set(side*.065,.188,.158);head.localToWorld(origin);
+   const eye=bone(side>0?'Blink.L':'Blink.R');if(eye){eye.getWorldPosition(origin);origin.addScaledVector(new T.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw)),.012);}else{origin.set(side*.065,.188,.158);head.localToWorld(origin);}
    direction.set(side*(.22+.09*(i%3)),.18+.06*(i%4),.28+.05*(i%3)).applyAxisAngle(new T.Vector3(0,1,0),s.yaw);
    o.position.copy(origin).addScaledVector(direction,t*1.7);o.position.y-=.63*t*t;
    const size=(.04+.012*(i%3))*(1-.37*t);
@@ -290,7 +292,7 @@ function makeMischiefActor(gltf){
   const next=clips[clipFor[s.mode]]??clips.Idle;
   if(next&&next!==action){const fade=s.mode==='fall'?.055:.12;if(action)action.fadeOut(fade);next.reset().setEffectiveWeight(1).fadeIn(fade).play();action=next;}
   if(action===clips.Run)action.timeScale=1.18;if(action===clips.Sneak)action.timeScale=1.0;
-  mixer.update(dt);if(rescue.carrying()||(phase==='intro'&&cinema?.grabbed))carryPose();updateTears(s,dt);
+  mixer.update(dt);boyBlink.frame(dt);if(rescue.carrying()||(phase==='intro'&&cinema?.grabbed))carryPose();updateTears(s,dt);
   if(s.mode==='fall'||s.mode==='cry'){
    if(!rolled&&s.fallTime>=FALL_ROLL_SECONDS){rolled=true;voices.mischief('roll');}
    if(!landed&&s.fallTime>=FALL_IMPACT_SECONDS){landed=true;mischiefImpact();}
@@ -441,35 +443,63 @@ function makeMischiefActor(gltf){
 
 }
 const northBenchProfiles=[
- {key:'northLeft',sex:'female',label:'紺のショールの住人',faded:'フラフラ',well:'カニ達は暖かい気候を求めて常に移動してるの。',x:-8.90,z:-25.62,turn:0.055,scale:.955,patternCount:3},
- {key:'northRight',sex:'female',label:'緑のショールの住人',faded:'ねむいわー',well:'あら楽になった。\nいつもは夜は揺れなくてグッスリ眠れるのに、ここ数日夜もずっと揺れてて全然眠れないのよ。',x:-7.70,z:-25.62,turn:-0.055,scale:1.015,patternCount:3}
+ {key:'northLeft',sex:'female',label:'紺のショールの住人',faded:'フラフラ',well:'カニ達は暖かい気候を求めて常に移動してるの。',x:-8.90,z:-25.62,turn:0.055,scale:.955,patternCount:2,authoredPosture:true,blink:true,talkSoft:.40},
+ {key:'northRight',sex:'female',label:'緑のショールの住人',faded:'ねむいわー',well:'あら楽になった。\nいつもは夜は揺れなくてグッスリ眠れるのに、ここ数日夜もずっと揺れてて全然眠れないのよ。',x:-7.70,z:-25.62,turn:-0.055,scale:1.015,patternCount:2,authoredPosture:true,blink:true,talkSoft:.40}
 ];
-const plazaProfile={key:'residentMotion',sex:'male',label:'時計塔前の住人',faded:STARTER_FATIGUE,well:STARTER_REVIVED,x:-3.26,z:-6.58,scale:1,patternCount:3};
-const libraryProfile={key:'libraryElder',sex:'male',label:'図書館前のお爺さん',faded:'むにゃむにゃ、癒しの灯りを…むにゃむにゃ。',well:'おお、おぬしは「灯台さん」というのか。カニの正式名称は「タイリクガニ」。寿命は、少なくとも千年以上にはなるのう。',x:-26.9,z:-19.0,turn:.45,scale:1,patternCount:2};
-const scholarProfile={key:'libraryScholar',sex:'male',label:'時計塔そばの学者',faded:'ふひー…',well:'カニが歩けば、その背は揺れる…これこそ真理じゃ！',x:5.2,z:-15.6,turn:0,scale:1,patternCount:2};
-const southwestScholarProfile={key:'southwestScholar',sex:'female',label:'南西広場の女性学者',faded:'素数…素数を数えるのよ…',well:'2、3、5、7、11、13…頭スッキリ！タイリクガニはね、分類学的にはカニよりヤドカリに近い仲間なの。巨大化するのはメスのタイリクガニだけなのよ。',x:-22.2,z:15.5,turn:.65,scale:.965,patternCount:2};
-const treehouseProfile={key:'treehouseResident',sex:'female',label:'住宅街の女性',faded:'はぁ…',well:'アタシら「背の民」は元は戦争から逃れた難民の集まりさ。だから、争いをしないことがアタシらの誇りなんだ。',x:10,z:51.452,groundY:-13.1305,turn:-1.16,scale:1,patternCount:2};
+const plazaProfile={key:'residentMotion',sex:'male',label:'時計塔前の住人',faded:STARTER_FATIGUE,well:STARTER_REVIVED,x:-3.26,z:-6.58,scale:1.035,patternCount:2,authoredPosture:true,blink:true,talkSoft:.45};
+const libraryProfile={key:'libraryElder',sex:'male',label:'図書館前のお爺さん',faded:'むにゃむにゃ、癒しの灯りを…むにゃむにゃ。',well:'おお、おぬしは「灯台さん」というのか。カニの正式名称は「タイリクガニ」。寿命は、少なくとも千年以上にはなるのう。',x:-26.9,z:-19.0,turn:.45,scale:1,patternCount:2,authoredPosture:true,blink:true,talkSoft:.40};
+const scholarProfile={key:'libraryScholar',sex:'male',label:'時計塔そばの学者',faded:'ふひー…',well:'カニが歩けば、その背は揺れる…これこそ真理じゃ！',x:5.2,z:-15.6,turn:0,scale:.988,patternCount:2,authoredPosture:true,blink:true,talkSoft:.40};
+const southwestScholarProfile={key:'southwestScholar',sex:'female',label:'南西広場の女性学者',faded:'素数…素数を数えるのよ…',well:'2、3、5、7、11、13…頭スッキリ！タイリクガニはね、分類学的にはカニよりヤドカリに近い仲間なの。巨大化するのはメスのタイリクガニだけなのよ。',x:-22.2,z:15.5,turn:.65,scale:.965,patternCount:2,authoredPosture:true,blink:true,talkSoft:.34};
+const treehouseProfile={key:'treehouseResident',sex:'female',label:'住宅街の女性',faded:'はぁ…',well:'アタシら「背の民」は元は戦争から逃れた難民の集まりさ。だから、争いをしないことがアタシらの誇りなんだ。',x:10,z:51.452,groundY:-13.1305,turn:-1.16,scale:.996,patternCount:2,authoredPosture:true,blink:true,talkSoft:.40};
 const constructionHouse={x:26.723,z:36.943};
-const carpenterProfile={key:'headCarpenter',watchConstruction:true,sex:'male',label:'建築現場の大工さん',faded:'アネゴ、無理っスー',well:'背の国の家は、内装や家具も揺れが前提の作りなんだぜ！ですよね、アネゴ！',x:29.33,z:34.13,groundY:-13.14,turn:-2.53,scale:1,patternCount:2};
+const carpenterProfile={key:'headCarpenter',watchConstruction:true,sex:'male',label:'建築現場の大工さん',faded:'アネゴ、無理っスー',well:'背の国の家は、内装や家具も揺れが前提の作りなんだぜ！ですよね、アネゴ！',x:29.33,z:34.13,groundY:-13.14,turn:-2.53,scale:1,patternCount:2,authoredPosture:true,blink:true,talkSoft:.34};
 // Worksite team. The reference concept's remaining five characters occupy
 // the road-facing forecourt and the two sides of the construction house.
 // Each recovered conversation contributes distinct knowledge to its stage.
 const constructionTeamProfiles=[
- {key:'headCarpenterBlue',watchConstruction:true,sex:'male',label:'青いターバンの大工さん',faded:'筋肉あってもねむいもんは、ねむい',well:'タイリクガニの痛点を避けて柱を建てる。甲殻建築士じゃないと設計できない神業さぁ。ですよね、アネゴ！',x:30.520,z:35.564,groundY:-13.14,turn:-2.53,scale:1,patternCount:2,asset:'resident11-carpenter-blue.glb'},
- {key:'headCarpenterElder',watchConstruction:true,sex:'male',label:'白ひげの大工さん',faded:'疲れすぎて大胸筋も動かせないっス…。',well:'元気ムキムキっス。タイリクガニは植物の光合成から栄養を得てるので、木を残すのは大切なんっス！ですよね、アネゴ！',x:22.382,z:38.764,groundY:-13.14,turn:-2.62,scale:1,patternCount:2,asset:'resident12-carpenter-elder.glb'},
- {key:'headForewoman',watchConstruction:true,sex:'female',label:'アネゴ',faded:'あと500分ねかせてくれ…',well:'タイリクガニの健康を損ねないように、自然を豊かに残した都市設計をするのも甲殻建築士先生の大事な仕事さ。',x:23.444,z:40.280,groundY:-13.14,turn:-2.42,scale:1,patternCount:2,asset:'resident13-carpenter-forewoman.glb'},
- {key:'shellArchitect',watchConstruction:true,sex:'female',label:'甲殻建築士',faded:'みんながんばって、ぐぅ…。',well:'タイリクガニの上に建築物を建てるには、甲殻建築士という特殊な資格が必要なのよ。',x:24.549,z:32.360,groundY:-13,turn:-2.45,scale:1,patternCount:2,asset:'resident14-architect.glb'},
- {key:'architectAssistant',watchConstruction:true,sex:'male',label:'甲殻建築士の助手',faded:'2級甲殻建築士試験、問1、ゴニョニョ。問2、ムニャムニャ。',well:'タイリクガニを傷つけず、かつ揺れに強い建物を設計する甲殻建築士はものすごく難しい資格なのです。先生はなんと、一級甲殻建築士ですぞ！ﾖｲｼｮ!',x:23.157,z:33.336,groundY:-13,turn:-2.70,scale:1,patternCount:2,asset:'resident15-assistant.glb',authoredPosture:true,protectedArm:'R'}
+ {key:'headCarpenterBlue',watchConstruction:true,sex:'male',label:'青いターバンの大工さん',faded:'筋肉あってもねむいもんは、ねむい',well:'タイリクガニの痛点を避けて柱を建てる。甲殻建築士じゃないと設計できない神業さぁ。ですよね、アネゴ！',x:30.520,z:35.564,groundY:-13.14,turn:-2.53,scale:1,patternCount:2,authoredPosture:true,blink:true,talkSoft:.34,asset:'resident11-carpenter-blue-sculpted.glb'},
+ {key:'headCarpenterElder',watchConstruction:true,sex:'male',label:'白ひげの大工さん',faded:'疲れすぎて大胸筋も動かせないっス…。',well:'元気ムキムキっス。タイリクガニは植物の光合成から栄養を得てるので、木を残すのは大切なんっス！ですよね、アネゴ！',x:22.382,z:38.764,groundY:-13.14,turn:-2.62,scale:1,patternCount:2,authoredPosture:true,blink:true,talkSoft:.34,asset:'resident12-carpenter-gold-sculpted.glb'},
+ {key:'headForewoman',watchConstruction:true,sex:'female',label:'アネゴ',faded:'あと500分ねかせてくれ…',well:'タイリクガニの健康を損ねないように、自然を豊かに残した都市設計をするのも甲殻建築士先生の大事な仕事さ。',x:23.444,z:40.280,groundY:-13.14,turn:-2.42,scale:1.015,patternCount:2,authoredPosture:true,blink:true,talkSoft:.34,asset:'resident13-anego-sculpted.glb'},
+ {key:'shellArchitect',watchConstruction:true,sex:'female',label:'甲殻建築士',faded:'みんながんばって、ぐぅ…。',well:'タイリクガニの上に建築物を建てるには、甲殻建築士という特殊な資格が必要なのよ。',x:24.549,z:32.360,groundY:-13,turn:-2.45,scale:1,patternCount:2,authoredPosture:true,blink:true,talkSoft:.38,asset:'resident14-architect-sculpted.glb'},
+ {key:'architectAssistant',watchConstruction:true,sex:'male',label:'甲殻建築士の助手',faded:'2級甲殻建築士試験、問1、ゴニョニョ。問2、ムニャムニャ。',well:'タイリクガニを傷つけず、かつ揺れに強い建物を設計する甲殻建築士はものすごく難しい資格なのです。先生はなんと、一級甲殻建築士ですぞ！ﾖｲｼｮ!',x:23.157,z:33.336,groundY:-13,turn:-2.70,scale:1,patternCount:2,asset:'resident15-assistant-sculpted.glb',authoredPosture:true,blink:true,talkSoft:.42,protectedArm:'R'}
 ];
 const twinProfiles=[
- {key:'westTwinBlue',sex:'male',label:'双子の住人（青）',faded:'ねむねむ…',well:'カニは今、浅い海を歩いていて、ここでは寝れないんだ。海で丸くなると波で転がされてしまうからかね？だから夜通し歩きっぱなしの揺れっぱなし。な？',x:-20.288,z:-6.564,turn:2.094395102,scale:1,patternCount:2,seated:true,groundY:0},
- {key:'westTwinGreen',sex:'male',label:'双子の住人（緑）',faded:'ねむ…',well:'カニは普段は夜は脚を畳んで丸くなって眠るんだ。だけどここ数日歩きっぱなしの揺れっぱなし。な？',x:-19.868,z:-5.836,turn:2.094395102,scale:1,patternCount:2,seated:true,groundY:0}
+ {key:'westTwinBlue',sex:'male',label:'双子の住人（青）',faded:'ねむねむ…',well:'カニは今、浅い海を歩いていて、ここでは寝れないんだ。海で丸くなると波で転がされてしまうからかね？だから夜通し歩きっぱなしの揺れっぱなし。な？',x:-20.288,z:-6.564,turn:2.094395102,scale:1,patternCount:2,seated:true,groundY:0,authoredPosture:true,blink:true,talkSoft:.40},
+ {key:'westTwinGreen',sex:'male',label:'双子の住人（緑）',faded:'ねむ…',well:'カニは普段は夜は脚を畳んで丸くなって眠るんだ。だけどここ数日歩きっぱなしの揺れっぱなし。な？',x:-19.868,z:-5.836,turn:2.094395102,scale:1,patternCount:2,seated:true,groundY:0,authoredPosture:true,blink:true,talkSoft:.40}
 ];
 const beamRay=new T.Raycaster(),beamAim=new T.Vector3(),beamForward=new T.Vector3(),beamHits=[];
-function createResidentMotion(gltf,profile){
+// Same line-of-sight and cone checks as residents, sampled on the crabs'
+ // visible shells. The giant juvenile uses the near side, not its distant centre.
+ const juvenileBeamPoint=new T.Vector3(),juvenileBeamCache=new Map();let juvenileProbe=0;
+ function juvenileInLight(c){
+  const p=pivot.position,q=c.point,s=c.profile.scale,dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz);
+  if(d>9.6+s||Math.abs(q.y-p.y)>1.5)return null;
+  const radius=c.profile.large?Math.min(d,s*.78):0,nx=d>.01?dx/d:0,nz=d>.01?dz/d:0;
+  const x=q.x+nx*radius,z=q.z+nz*radius;
+  if(magicGate&&!magicGate.canInteract(p.x,p.z,x,z,p.y,q.y))return null;
+  beamForward.copy(spotDir).normalize();
+  for(const h of (c.profile.large?[.27,.48,.69]:[.36,.58,.84,1.03])){
+   juvenileBeamPoint.set(x,q.y+s*h,z);beamAim.copy(juvenileBeamPoint).sub(local);
+   const len=beamAim.length();if(len<.08||len>9.5)continue;beamAim.divideScalar(len);
+   if(beamAim.dot(beamForward)<Math.cos(spot.angle*.98))continue;
+   beamRay.set(local,beamAim);beamRay.near=.045;beamRay.far=Math.max(.045,len-.23);
+   beamHits.length=0;beamRay.intersectObject(townRoot,true,beamHits);
+   if(!beamHits.some(v=>v.object.visible))return juvenileBeamPoint.clone();
+  }return null;
+ }
+ function updateJuvenileLight(dt,play){
+  if(!juveniles)return;
+  if(!lit||!play||spot.intensity<14){juvenileBeamCache.clear();juvenileProbe=0;}
+  else{juvenileProbe-=dt;if(juvenileProbe<=0){juvenileProbe=.09;for(const c of juveniles.crabs)juvenileBeamCache.set(c,juvenileInLight(c));}}
+  juveniles.illuminate(dt,c=>juvenileBeamCache.get(c),c=>{
+   voices.juvenileDelight(c.profile.scale);worldRoot.dataset.juvenileDelight=String(juveniles.crabs.indexOf(c)+1);
+  });
+ }
+ function createResidentMotion(gltf,profile){
  const speaking=makeTalkTiming(Math.random,profile.patternCount??2),talkPose=makeTalkPose(gltf.scene,{protectedSide:profile.protectedArm}),talkKey=profile.key+'Talk';
  const clips={TiredIdle:'Tired',RevivedIdle:'Revived',WarmUp:'WarmUp',TiredStumble:'TiredStumble',BracedStumble:'BracedStumble'};
  const mixer=new T.AnimationMixer(gltf.scene), moves={},posture=makeFatiguePosture(gltf.scene);
+ const blink=profile.blink?makeResidentBlink(gltf.scene,count=>worldRoot.dataset[profile.key+'Blink']=String(count)):null;
  for(const [state,name] of Object.entries(clips)){
   const clip=gltf.animations.find(a=>a.name===name);if(!clip)return null; moves[state]=mixer.clipAction(clip);
  }
@@ -522,9 +552,10 @@ function createResidentMotion(gltf,profile){
   // The talk layer never touches a quake pose, even on the impact frame.
   const gesture=speaking.frame(dt,!!quake||!next.motion.endsWith('Idle'));
   if(gesture){
-   talkPose.apply(gesture,profile.seated?.62:(reduced.matches?.62:1));
+   talkPose.apply(gesture,(profile.seated?.62:(reduced.matches?.62:1))*(profile.talkSoft??1));
    if(worldRoot.dataset[talkKey]!==gesture.style)worldRoot.dataset[talkKey]=gesture.style;
   }else if(talkKey in worldRoot.dataset)delete worldRoot.dataset[talkKey];
+  blink?.frame(dt);
  }
  return {frame,isRevived:()=>state.read().revived,canFace:()=>state.read().motion.endsWith('Idle'),
   speak:()=>speaking.begin(worldShaking||!state.read().motion.endsWith('Idle')),
@@ -702,7 +733,7 @@ el('restartNo').onclick=()=>{restartConfirm.hidden=true;};
 el('restartYes').onclick=()=>{
  if(!progress.clear()){saveStatus();return;}
  // Suppress pagehide checkpoint writes from this old session.
- restarting=true;enabled=false;introducing=false;voices.stop();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();
+ restarting=true;enabled=false;introducing=false;voices.stop();voices.stopJuvenileDelight();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();
  location.reload();
 };
 saveStatus();
@@ -722,7 +753,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>movement.update(e,false));
 window.addEventListener('blur',()=>{movement.clear();releaseJoy();drag=null;});
-document.addEventListener('visibilitychange',()=>{music.setVisible(!document.hidden);quakeClock.setVisible(!document.hidden);if(document.hidden){if(enabled)saveNow();voices.stop();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();endAvatarSpeech();endAlone();stumble?.reset();clearQuakeVisual();}});
+document.addEventListener('visibilitychange',()=>{music.setVisible(!document.hidden);quakeClock.setVisible(!document.hidden);if(document.hidden){if(enabled)saveNow();voices.stop();voices.stopJuvenileDelight();voices.stopFootfall();voices.stopMischief();clearMischiefImpact();movement.clear();releaseJoy();endAvatarSpeech();endAlone();stumble?.reset();clearQuakeVisual();}});
 view.addEventListener('pointerdown',e=>{if(!enabled||unlock.active()||mischief?.isCinema()||cuteBusy()||drag||e.button>0)return;if(e.cancelable)e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{view.setPointerCapture(e.pointerId);}catch{}},{passive:false});
 view.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.008;pitch=clamp(pitch+(e.clientY-drag.y)*.006,-.19,1.05);drag.x=e.clientX;drag.y=e.clientY;});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(ev,e=>{if(drag?.id===e.pointerId)drag=null;});
@@ -945,7 +976,7 @@ function cuteTick(dt){
  }
  lastVisibleBookFrame=book;
  if(s.line!==a.line){a.line=s.line;unlockPanel.hidden=s.line<0;if(s.line>=0){unlockText.textContent=CUTE_LINES[s.line];voices.guidebook();}else voices.stopGuidebook();}
- clip('Idle');mix.update(dt);juveniles?.frame(dt,p);
+ clip('Idle');mix.update(dt);juveniles?.frame(dt,p,camera);
  const q=guidebook.root.position,portrait=camera.aspect<1;
  const target=new T.Vector3(q.x,q.y+(s.phase==='hearts'?.34:.16),q.z);
  const cam=target.clone().addScaledVector(a.side,portrait?1.9:1.67);cam.y=Math.max(a.floor+.78,target.y+(s.phase==='hearts'?.68:.48));
@@ -1040,7 +1071,7 @@ function tick(time){if(!enabled&&!introducing)return;const realDt=lastTime?Math.
   // Recovery and bracing both take precedence over turning the resident.
   if(!entering&&ready)entry.facing?.frame(dt,pivot.position,!!quake||worldShaking||entry.motion?.canFace()===false);
  }
- juveniles?.frame(dt,pivot.position);
+ updateJuvenileLight(dt,!entering&&ready&&!recording);juveniles?.frame(dt,pivot.position,camera);
  mischief?.frame(dt,pivot.position,!entering&&ready&&!recording,!!quake||worldShaking);mischief?.afterBook(lastVisibleBookFrame,dt);mischiefImpactFrame(dt);
  const shade=clamp((-ground-8)/5,0,1);
  sun.intensity+=((1.54-.97*shade)-sun.intensity)*(1-Math.exp(-dt*2.5));
@@ -1097,20 +1128,20 @@ async function init(){
  spot=new T.SpotLight('#ffb96f',0,13,.34,.63,1.71);scene.add(spot,spot.target);
  const load=new GLTFLoader();
  const expansionReady=Promise.all([... [1,2,3,4].map(i=>load.loadAsync('./island-expansion-'+i+'.glb?v=118')),load.loadAsync('./tree-surface-repair.glb?v=1')]);
- const farmGuideReady=load.loadAsync('./'+FARM_GUIDE_PROFILE.asset+'?v=106').catch(error=>{console.warn('Farm guide unavailable',error);return null;});
- const constructionTeamReady=Promise.all(constructionTeamProfiles.map(profile=>load.loadAsync('./'+profile.asset+'?v='+(profile.asset==='resident15-assistant.glb'?84:72)).catch(error=>{console.warn(profile.label+' unavailable',error);return null;})));
- const mischiefReady=load.loadAsync('./resident16-mischief-boy.glb?v=81').catch(error=>{console.warn('いたずらっ子が読み込めません',error);return null;});
+ const farmGuideReady=load.loadAsync('./'+FARM_GUIDE_PROFILE.asset+'?v=123-public').catch(error=>{console.warn('Farm guide unavailable',error);return null;});
+ const constructionTeamReady=Promise.all(constructionTeamProfiles.map(profile=>load.loadAsync('./'+profile.asset+'?v=123-public').catch(error=>{console.warn(profile.label+' unavailable',error);return null;})));
+ const mischiefReady=load.loadAsync('./resident16-mischief-boy.glb?v=123-public').catch(error=>{console.warn('いたずらっ子が読み込めません',error);return null;});
  const navigationReady=fetch('./island-walkmesh.bin?v=118').then(r=>{if(!r.ok)throw Error('島の探索データを読み込めませんでした');return r.arrayBuffer();});
- const [town,char,info,resident,frontier,leftResident,rightResident,elderResident,treehouseResident,blueTwin,greenTwin,scholarResident,carpenterResident,purpleScholar]=await Promise.all([load.loadAsync('./district.glb?v=118'),load.loadAsync('./avatar.glb'),fetch('./route.json?v=118').then(r=>{if(!r.ok)throw Error('route.json '+r.status);return r.json();}),load.loadAsync('./resident01-motion.glb?v=11').catch(()=>load.loadAsync('./resident01-tired.glb?v=9').catch(error=>{console.warn('Resident asset unavailable',error);return null;})),fetch('./ground-boundary.json?v=53').then(r=>{if(!r.ok)throw Error('Ground boundary unavailable');return r.json();}).catch(error=>{console.warn(error);return [];}),
- load.loadAsync('./resident02-indigo.glb?v=16').catch(error=>{console.warn('North bench resident 02 is unavailable',error);return null;}),
- load.loadAsync('./resident03-sage.glb?v=63').catch(error=>{console.warn('North bench resident 03 is unavailable',error);return null;}),
- load.loadAsync('./resident04-elder.glb?v=21').catch(error=>{console.warn('Library elder resident is unavailable',error);return null;}),
- load.loadAsync('./resident05-lively.glb?v=63').catch(error=>{console.warn('Treehouse resident is unavailable',error);return null;}),
- load.loadAsync('./resident06-twin-blue.glb?v=63').catch(error=>{console.warn('Blue twin unavailable',error);return null;}),
- load.loadAsync('./resident07-twin-green.glb?v=63').catch(error=>{console.warn('Green twin unavailable',error);return null;}),
- load.loadAsync('./resident08-scholar-red.glb?v=63').catch(error=>{console.warn('Library scholar unavailable',error);return null;}),
- load.loadAsync('./resident09-carpenter.glb?v=38').catch(error=>{console.warn('Construction carpenter unavailable',error);return null;}),
- load.loadAsync('./resident10-scholar-purple.glb?v=67').catch(error=>{console.warn('Southwest scholar unavailable',error);return null;})]);
+ const [town,char,info,resident,frontier,leftResident,rightResident,elderResident,treehouseResident,blueTwin,greenTwin,scholarResident,carpenterResident,purpleScholar]=await Promise.all([load.loadAsync('./district.glb?v=118'),load.loadAsync('./avatar.glb'),fetch('./route.json?v=118').then(r=>{if(!r.ok)throw Error('route.json '+r.status);return r.json();}),load.loadAsync('./resident01-olive-sculpted.glb?v=123-public').catch(error=>{console.warn('Resident asset unavailable',error);return null;}),fetch('./ground-boundary.json?v=53').then(r=>{if(!r.ok)throw Error('Ground boundary unavailable');return r.json();}).catch(error=>{console.warn(error);return [];}),
+ load.loadAsync('./resident02-indigo-sculpted.glb?v=123-public').catch(error=>{console.warn('North bench resident 02 is unavailable',error);return null;}),
+ load.loadAsync('./resident03-sage-sculpted.glb?v=123-public').catch(error=>{console.warn('North bench resident 03 is unavailable',error);return null;}),
+ load.loadAsync('./resident04-elder-sculpted.glb?v=123-public').catch(error=>{console.warn('Library elder resident is unavailable',error);return null;}),
+ load.loadAsync('./resident05-russet-sculpted.glb?v=123-public').catch(error=>{console.warn('Treehouse resident is unavailable',error);return null;}),
+ load.loadAsync('./resident06-twin-blue-sculpted.glb?v=123-public').catch(error=>{console.warn('Blue twin unavailable',error);return null;}),
+ load.loadAsync('./resident07-twin-green-sculpted.glb?v=123-public').catch(error=>{console.warn('Green twin unavailable',error);return null;}),
+ load.loadAsync('./resident08-scholar-sculpted.glb?v=123-public').catch(error=>{console.warn('Library scholar unavailable',error);return null;}),
+ load.loadAsync('./resident09-carpenter-red-sculpted.glb?v=123-public').catch(error=>{console.warn('Construction carpenter unavailable',error);return null;}),
+ load.loadAsync('./resident10-scholar-purple-sculpted.glb?v=123-public').catch(error=>{console.warn('Southwest scholar unavailable',error);return null;})]);
  data=info;townRoot=town.scene;
  for(const expansion of await expansionReady)townRoot.add(expansion.scene);
  scene.add(townRoot);
@@ -1193,3 +1224,4 @@ async function init(){
  grantControls();
 }
 init().catch(e=>{console.error(e);launchError='町を表示できませんでした。通信状況を確認して、ページを再読み込みしてください。';msg.textContent=launchError;if(!entering)el('intro').hidden=false;});
+

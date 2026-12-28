@@ -1,6 +1,6 @@
 // Six original farm juveniles and one forest-bearing older juvenile.
 // Local +Z is the face. Positions and sizes match the six Blender instances.
-import {FARM_GUIDE_CRAB} from './farm-guide.mjs?v=107';
+import {FARM_GUIDE_CRAB} from './farm-guide.mjs?v=123-public';
 import {HUNGRY_CRABS,BRUSHER_CRAB} from './farm-care.mjs?v=118-public';
 export const JUVENILES=Object.freeze([
  {x:51.85,z:46.75,y:-27.05,scale:1,yaw:.95,green:true,trees:2},
@@ -12,13 +12,14 @@ export const JUVENILES=Object.freeze([
 export const JUVENILE_LINES=['ミュ？','ミュミュ','キュッキュッ'];
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function makeJuvenileMotion(profile,phase=0){
- let yaw=profile.yaw,time=phase,targetYaw=yaw,reaction=0;
- return {talk(p){targetYaw=Math.atan2(p.x-profile.x,p.z-profile.z);reaction=2.8;},
-  frame(dt,p,soft=false){time+=dt;reaction=Math.max(0,reaction-dt);if(reaction>0&&p)targetYaw=Math.atan2(p.x-profile.x,p.z-profile.z);
+ let yaw=profile.yaw,time=phase,targetYaw=yaw,reaction=0,joy=0;
+ return {delight(){joy=2.6;},talk(p){targetYaw=Math.atan2(p.x-profile.x,p.z-profile.z);reaction=2.8;},
+  frame(dt,p,soft=false){time+=dt;joy=Math.max(0,joy-dt);reaction=Math.max(0,reaction-dt);if(reaction>0&&p)targetYaw=Math.atan2(p.x-profile.x,p.z-profile.z);
    if(profile.hungry&&reaction===0)targetYaw=profile.yaw;
    const d=wrap(targetYaw-yaw),step=Math.min(Math.abs(d),dt*(profile.large?.46:.80));yaw+=Math.sign(d)*step;
    const t=time*(profile.hungry?5.2:profile.large?.94:1.7),amount=(soft?.45:1)*(profile.hungry?1.75:1),curious=reaction>0?Math.min(1,reaction*2):0;
-   return {yaw,roll:Math.sin(t)*.065*amount,shift:Math.sin(t)*.048*amount,bob:(1-Math.cos(t*2))*(profile.hungry?.028:.012)*amount,headTilt:curious*.07*Math.sin(reaction*3.2)+(profile.hungry?.09*Math.sin(t*1.1):0),turning:Math.abs(d)>.04,reaction};
+   const elapsed=2.6-joy,delight=joy>0?Math.min(1,elapsed*8,joy*2):0,shake=Math.sin(elapsed*13)*delight*(soft?.45:1);
+   return {yaw,roll:Math.sin(t)*.065*amount+shake*(profile.large?.085:.235),shift:Math.sin(t)*.048*amount+shake*(profile.large?.045:.14),bob:(1-Math.cos(t*2))*(profile.hungry?.028:.012)*amount+(1-Math.cos(elapsed*26))*.045*delight,headTilt:shake*.09+curious*.07*Math.sin(reaction*3.2)+(profile.hungry?.09*Math.sin(t*1.1):0),turning:Math.abs(d)>.04,reaction,joy};
   }
  };
 }
@@ -63,6 +64,11 @@ function legGeometry(T,large){
  if(g.attributes.normal.getX(6*(N+1))<0){for(let i=0;i<idx.length;i+=3)[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];g.setIndex(idx);g.computeVertexNormals();}
  return g;
 }
+// Beam contact is edge triggered: a sustained light produces just one response.
+export function makeJuvenileDelight(){
+ let exposure=0,away=0,latched=false;
+ return {frame(dt,hit){if(hit){away=0;exposure+=dt;if(!latched&&exposure>=.22){latched=true;return true;}}else {exposure=0;away+=dt;if(away>=.65)latched=false;}return false;}};
+}
 export function makeJuveniles(T,scene,{random=Math.random,soft=false}={}){
  const material=(r,g,b)=>new T.MeshStandardMaterial({color:new T.Color().setRGB(r,g,b),roughness:.88});
  const rust=material(.385,.137,.055),joint=material(.075,.11,.106),headMat=material(.28,.10,.04),eye=material(.017,.021,.017),bark=material(.137,.094,.047);
@@ -70,6 +76,8 @@ export function makeJuveniles(T,scene,{random=Math.random,soft=false}={}){
  const shellMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
  const sphere=new T.SphereGeometry(1,18,12),smallSphere=new T.SphereGeometry(1,12,8),largeLeg=legGeometry(T,true),midLeg=legGeometry(T,false),greenShell=smoothShell(T,true),bareShell=smoothShell(T,false);
  function mesh(parent,geo,mat,x=0,y=0,z=0,sx=1,sy=sx,sz=sx){const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.userData.dynamicGuidebook=true;o.userData.stationaryResident=true;parent.add(o);return o;}
+ const heartShape=new T.Shape();heartShape.moveTo(0,-.49);heartShape.bezierCurveTo(-.12,-.32,-.58,-.04,-.49,.27);heartShape.bezierCurveTo(-.42,.55,-.13,.56,0,.30);heartShape.bezierCurveTo(.13,.56,.42,.55,.49,.27);heartShape.bezierCurveTo(.58,-.04,.12,-.32,0,-.49);
+ const heartGeometry=new T.ShapeGeometry(heartShape,12);
  const crabs=JUVENILES.map((profile,i)=>{
   const root=new T.Group();root.name='子ガニ '+(i+1);root.position.set(profile.x,profile.y,profile.z);root.scale.setScalar(profile.scale);root.rotation.y=profile.yaw;scene.add(root);
   const sway=new T.Group();root.add(sway);
@@ -108,7 +116,8 @@ export function makeJuveniles(T,scene,{random=Math.random,soft=false}={}){
     tree(r*Math.sin(a),r*Math.cos(a),(.25+.24*(.5+.5*Math.sin(k*2.23+.7)))*4.8/profile.scale,k,true);
    }
   }
-  return {profile,root,sway,head,legs,motion:makeJuvenileMotion(profile,i*1.21),point:root.position,line:-1};
+  const hearts=Array.from({length:5},(_,n)=>{const h=new T.Mesh(heartGeometry,new T.MeshBasicMaterial({color:n%2?0xff8da5:0xff6d99,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));h.visible=false;scene.add(h);return h;});
+  return {profile,root,sway,head,legs,motion:makeJuvenileMotion(profile,i*1.21),point:root.position,line:-1,delight:makeJuvenileDelight(),hearts,heartTime:Infinity,heartOrigin:new T.Vector3()};
  });
  function nearest(p,canInteract=()=>true){
   let target=null,rank=Infinity;
@@ -116,8 +125,31 @@ export function makeJuveniles(T,scene,{random=Math.random,soft=false}={}){
   return target?{target,rank}:null;
  }
  function talk(c,p){c.motion.talk(p);let i=Math.floor(random()*3)%3;if(i===c.line)i=(i+1)%3;c.line=i;return {line:JUVENILE_LINES[i],index:i,point:c.point,scale:c.profile.scale};}
- function frame(dt,p){for(const c of crabs){
+ function illuminate(dt,beamTest,onDelight=()=>{}){
+  for(const c of crabs){
+   let hit=beamTest(c);
+   if(c.delight.frame(dt,!!hit)){
+    c.motion.delight();c.heartTime=0;
+    c.heartOrigin.copy(hit);if(!c.profile.large)c.heartOrigin.set(c.point.x,c.point.y+1.52*c.profile.scale,c.point.z);
+    onDelight(c);
+   }
+  }
+ }
+ function frame(dt,p,camera){for(const c of crabs){
    const m=c.motion.frame(dt,p,soft);c.root.rotation.y=m.yaw;c.sway.rotation.z=m.roll;c.sway.position.x=m.shift;c.sway.position.y=m.bob;c.head.rotation.z=m.headTilt;
+   c.heartTime+=dt;
+   for(let i=0;i<c.hearts.length;i++){
+    const h=c.hearts[i],age=c.heartTime-i*.15,u=age/2.4,visible=u>=0&&u<1;
+    h.visible=visible;if(!visible)continue;
+    const size=c.profile.large?.85:Math.max(.25,c.profile.scale*.39),rise=c.profile.large?2.3:1.05*c.profile.scale;
+    const side=(i-2)*size*.77,spread=side*(.6+u),wiggle=Math.sin(u*9+i*1.7)*size*.25;
+    const camYaw=camera?Math.atan2(camera.position.x-c.heartOrigin.x,camera.position.z-c.heartOrigin.z):m.yaw;
+    h.position.copy(c.heartOrigin);h.position.x+=Math.sin(camYaw)*size*.65;h.position.z+=Math.cos(camYaw)*size*.65;h.position.x+=Math.cos(camYaw)*(spread+wiggle);h.position.z-=Math.sin(camYaw)*(spread+wiggle);h.position.y+=rise*(.18+u)+size*.15*Math.sin(u*9);
+    if(camera)h.quaternion.copy(camera.quaternion);else h.rotation.y=camYaw;
+    h.rotateZ(Math.sin(u*6+i)*.17);
+    h.scale.setScalar(size*(.55+.45*Math.sin(Math.min(1,u*4)*Math.PI/2))*(1+.17*Math.sin(u*11)));
+    h.material.opacity=.82*Math.min(1,u*9,(1-u)*4);
+   }
    // The lower limb plates stay planted; a small sympathetic tilt at each
    // shoulder gives the gentle body motion an organic eight-legged feel.
    for(const q of c.legs){q.leg.rotation.z=m.roll*.22*Math.cos(q.angle);q.leg.rotation.x=m.roll*.16*Math.sin(q.angle);}
@@ -141,5 +173,5 @@ export function makeJuveniles(T,scene,{random=Math.random,soft=false}={}){
   return false;
  }
  function insideOlder(p,margin=.2){return crabs.some(c=>c.profile.large&&Math.abs(p.y-c.point.y)<1.1&&footprints(c).some(q=>Math.hypot(p.x-q.x,p.z-q.z)<q.r+margin));}
- return {crabs,nearest,talk,frame,blocksMove,insideOlder,footprints};
+ return {crabs,nearest,talk,frame,illuminate,blocksMove,insideOlder,footprints};
 }
