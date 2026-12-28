@@ -111,3 +111,44 @@ body.wall-unlock .place,body.wall-unlock .actions,body.wall-unlock .stick,body.w
 /* Place lore above the crab panorama on the title screen. */
 .opening-heading #openingIntro{max-width:42rem;margin:clamp(18px,4vh,40px) auto 0;padding:0 12px;color:#fff4df;font-size:clamp(1rem,2vw,1.32rem);line-height:1.7;text-align:center;text-wrap:balance;text-shadow:0 1px 7px #000}
 @media(max-height:540px){.opening-heading #openingIntro{margin-top:10px;font-size:1rem;line-height:1.4}.opening-copy .opening-save-note{font-size:.95rem;line-height:1.35;margin-bottom:8px}}
+
+/* Language selection lives on the start screen only; preserve the panorama. */
+#opening .language-switch{position:absolute;top:calc(max(20px,env(safe-area-inset-top)) + 54px);right:max(20px,env(safe-area-inset-right));z-index:1;display:flex;gap:3px;border:1px solid #ffdf9a80;background:#132837eb;border-radius:10px;padding:3px}
+#opening .language-switch button{font-size:.82rem;line-height:1.2;min-height:36px;padding:6px 9px;background:transparent;color:#ffe4b1;border:1px solid transparent;border-radius:7px}
+#opening .language-switch button[aria-pressed=true]{background:#eec67e;color:#252018;border-color:#ffe2a2}
+#opening.flying .language-switch{visibility:hidden}
+html[lang=en] .opening-heading h1{letter-spacing:0;font-size:clamp(1.65rem,3.6vw,3rem)}
+@media(max-width:640px){
+ #opening .language-switch{top:max(20px,env(safe-area-inset-top));left:13px;right:auto}
+ .opening-heading{margin-top:calc(max(20px,env(safe-area-inset-top)) + 57px)}
+ html[lang=en] .opening-heading #openingIntro{font-size:clamp(.91rem,3.7vw,1.1rem);line-height:1.38;margin-top:12px}
+ html[lang=en] .opening-copy .opening-save-note{font-size:.87rem;line-height:1.4}
+}
+@media(pointer:coarse) and (max-width:410px){html[lang=en] .actions button{font-size:.82rem;padding-inline:7px}}
+
+@media(pointer:coarse) and (max-width:380px){html[lang=en] .actions{gap:4px;max-width:calc(100% - 116px)}html[lang=en] .actions button{padding-inline:5px;font-size:.79rem}}
+
+
+/* Use an independent, clipped image pane in portrait. A video with percent
+   height inside a grid can overflow its reserved row in iOS WebKit.
+   The title's static poster and full-screen fly-in are deliberately separate. */
+.opening-panorama{display:none}
+@media(max-width:720px) and (orientation:portrait){
+ #opening:not(.flying){display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden}
+ #opening:not(.flying) .opening-heading{flex:0 0 auto;margin:calc(max(20px,env(safe-area-inset-top)) + 52px) 18px 0;min-width:0;position:relative;z-index:1}
+ #opening:not(.flying) .opening-heading #openingIntro{margin:10px auto 5px;padding:0;max-width:100%;font-size:clamp(.88rem,3.8vw,1rem);line-height:1.42}
+ #opening:not(.flying) #flyIn{display:none}
+ #opening:not(.flying) .opening-panorama{display:block;flex:1 1 0px;min-height:80px;width:100%;position:relative;overflow:hidden;isolation:isolate;z-index:0}
+ #opening:not(.flying) .opening-panorama img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center center}
+ #opening:not(.flying) .opening-copy{flex:0 0 auto;align-self:stretch;padding:8px 20px max(25px,env(safe-area-inset-bottom));background:#122d3c;position:relative;z-index:1}
+ #opening:not(.flying) .opening-save-note{font-size:clamp(.84rem,3.8vw,1rem);line-height:1.42}
+ #opening:not(.flying) .game-menu{z-index:2}
+ #opening:not(.flying) .language-switch{z-index:2;top:max(20px,env(safe-area-inset-top));left:13px;right:auto}
+}
+@media(max-width:720px) and (orientation:portrait) and (max-height:590px){
+ #opening:not(.flying) .opening-heading h1{font-size:1.55rem}
+ #opening:not(.flying) .opening-heading p{font-size:.82rem}
+ #opening:not(.flying) .opening-heading #openingIntro{font-size:.87rem;margin-top:6px}
+ #opening:not(.flying) .opening-copy{padding-bottom:max(12px,env(safe-area-inset-bottom));padding-top:4px}
+ #opening:not(.flying) .opening-save-note{margin-bottom:7px;font-size:.82rem}
+}

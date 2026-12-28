@@ -1,6 +1,8 @@
+import {initLocale,readingMs,lightLabel} from './i18n.mjs?v=126-public';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {makeNav,makeIslandGrid} from './nav.js?v=113';
+import {makeNav,makeIslandGrid} from './nav.js?v=126-public';
+import {repairWorldGeometry} from './world-geometry-repair.mjs?v=126-public';
 import {makeShellClosure,SHELL_RETURN} from './shell-closure.mjs?v=55';
 import {SoftwareRenderer} from './software.js?v=99';
 import {STARTER_FATIGUE,STARTER_REVIVED,starterHint} from './starter-dialogue.mjs?v=48';
@@ -43,15 +45,17 @@ import {FARM_GUIDE_PROFILE} from './farm-guide.mjs?v=123-public';
 const avatarSpeech=makeTalkTiming(Math.random,3),aloneTiming=makeAloneTiming();
 let avatarTalk,alonePose,avatarTalkTarget=null;
 const el=id=>document.getElementById(id),view=el('view'),msg=el('msg');
+const {lang,tr}=initLocale();
+if(lang==='en')for(const link of document.querySelectorAll('a[href="https://www.toudaisan.com/game/"]'))link.href='https://www.toudaisan.com/game/?lang=en';
 const opening=el('opening'),video=el('flyIn'),launch=el('journey'),skip=el('skipJourney'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let entering=true,ready=false,launchError='',cutoff=0,stall=0;
 const RELEASE_STOP='farmGuide';
 const progress=makeProgress({releaseStop:RELEASE_STOP});let restarting=false;
 if(progress.canCrack(RELEASE_STOP))progress.crack(RELEASE_STOP);
-if(progress.introDone())launch.textContent='続きからはじめる';
+if(progress.introDone())launch.textContent=tr('続きからはじめる');
 function saveStatus(){
  const e=el('saveStatus');
- if(e)e.textContent=progress.available()?'進捗はこのブラウザに自動保存されます。':'進捗を保存できません。ブラウザの保存設定をご確認ください。';
+ if(e)e.textContent=tr(progress.available()?'進捗はこのブラウザに自動保存されます。':'進捗を保存できません。ブラウザの保存設定をご確認ください。');
 }
 function checkpoint(){
  if(!pivot||!ready)return undefined;
@@ -68,8 +72,8 @@ function renderStoryUI(state){
  storyNext.disabled=!state.readyForNext;
  if(state.step!==lastStoryStep){
   lastStoryStep=state.step;
-  storyLine.textContent=state.line?.text??'';
-  storyNext.textContent=state.step===4?'散策へ ›':'次へ ›';
+  storyLine.textContent=tr(state.line?.text??'');
+  storyNext.textContent=tr(state.step===4?'散策へ ›':'次へ ›');
  }
  // First voice starts only when the descent AND pause have completed.
  if(state.line&&!state.arriving&&!state.closing&&state.step!==lastStoryVoiceStep){
@@ -95,10 +99,10 @@ let stumble,worldShaking=false;
 const music=makeBgm({getContext:()=>voices.audioContext(),report(state,format){worldRoot.dataset.bgm=state;if(format)worldRoot.dataset.bgmFormat=format;}});
 const voices=makeResidentVoices({report(file){music.duck(!!file);if(file)worldRoot.dataset.residentVoice=file;else delete worldRoot.dataset.residentVoice;if(file?.startsWith('guidebook-'))worldRoot.dataset.guidebookVoice=file;else delete worldRoot.dataset.guidebookVoice;if(file?.startsWith('boy-'))worldRoot.dataset.boyVoice=file;else delete worldRoot.dataset.boyVoice;},reportFootfall(){worldRoot.dataset.footfallPlayed=String(performance.now());},reportCrack(){worldRoot.dataset.crackSoundPlayed=String(performance.now());},reportMischief(kind){worldRoot.dataset.mischiefSound=kind;worldRoot.dataset['mischief'+(kind==='roll'?'Roll':'Land')+'SoundPlayed']=String(performance.now());}});
 const voiceToggle=el('voiceAudio');
-function voiceLabel(){voiceToggle.textContent='話し声：'+(voices.isMuted()?'オフ':'オン');voiceToggle.setAttribute('aria-pressed',String(!voices.isMuted()));}
+function voiceLabel(){voiceToggle.textContent=tr('話し声：'+(voices.isMuted()?'オフ':'オン'));voiceToggle.setAttribute('aria-pressed',String(!voices.isMuted()));}
 voiceToggle.onclick=()=>{voices.toggle();voiceLabel();};voiceLabel();voices.preload();
 const bgmToggle=el('bgmAudio'),bgmVolume=el('bgmVolume');
-function bgmLabel(){bgmToggle.textContent='BGM：'+(music.isMuted()?'オフ':'オン');bgmToggle.setAttribute('aria-pressed',String(!music.isMuted()));bgmVolume.value=Math.round(music.volume()*100);}
+function bgmLabel(){bgmToggle.textContent=tr('BGM：'+(music.isMuted()?'オフ':'オン'));bgmToggle.setAttribute('aria-pressed',String(!music.isMuted()));bgmVolume.value=Math.round(music.volume()*100);}
 function armAudio(){const resumed=voices.unlock(!music.isMuted());music.prepare(resumed);}
 bgmToggle.onclick=()=>{music.toggle();bgmLabel();if(!music.isMuted())armAudio();};
 bgmVolume.oninput=()=>{music.setVolume(Number(bgmVolume.value)/100);};
@@ -106,7 +110,7 @@ bgmLabel();music.setVisible(!document.hidden);
 quakeClock.setVisible(!document.hidden);
 function updateQuakeAudioLabel(){
  const muted=voices.isFootfallMuted();
- audioToggle.textContent='足音：'+(muted?'オフ':'オン');
+ audioToggle.textContent=tr('足音：'+(muted?'オフ':'オン'));
  audioToggle.setAttribute('aria-pressed',String(!muted));
 }
 audioToggle.onclick=()=>{voices.toggleFootfall();updateQuakeAudioLabel();};updateQuakeAudioLabel();
@@ -248,12 +252,12 @@ function makeMischiefActor(gltf){
  }
  let boyVoiceTimer=0;
  function storyLine(text,duration=0){
-  clearTimeout(talkTimer);clearTimeout(boyVoiceTimer);talkName.hidden=false;talkName.textContent='いたずらっ子';talkLine.textContent=text;dialog.hidden=false;
+  clearTimeout(talkTimer);clearTimeout(boyVoiceTimer);talkName.hidden=false;talkName.textContent=tr('いたずらっ子');talkLine.textContent=tr(text);dialog.hidden=false;
   const kind=text===CRY_LINE?'cry':text===RETURN_LINE?'sorry':'happy';
   // Give the guidebook its complete weak capture cry before the boy starts.
-  if(text===KIDNAP_LINE)boyVoiceTimer=setTimeout(()=>{if(!dialog.hidden&&talkLine.textContent===text&&phase==='intro')voices.boy(kind);},780);
+  if(text===KIDNAP_LINE)boyVoiceTimer=setTimeout(()=>{if(!dialog.hidden&&talkLine.textContent===tr(text)&&phase==='intro')voices.boy(kind);},780);
   else voices.boy(kind);
-  if(duration)talkTimer=setTimeout(()=>{if(talkLine.textContent===text)dialog.hidden=true;},duration);
+  if(duration)talkTimer=setTimeout(()=>{if(talkLine.textContent===tr(text))dialog.hidden=true;},duration);
  }
  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
  const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -566,7 +570,7 @@ const guideRemark=el('guideRemark'),guideRemarkLine=el('guideRemarkLine');
 let guideRemarkTimer=0,releaseRemarkAt=-Infinity;
 const RELEASE_REMARK='おっと…今行けるのはここまでらしいですねぇ。「あっぷでーと」というのを待たなきゃいけなそうです。今しばらくお待ちください…！';
 function showGuideRemark(line,kind){
- clearTimeout(guideRemarkTimer);guideRemarkLine.textContent=line;guideRemark.hidden=false;
+ clearTimeout(guideRemarkTimer);guideRemarkLine.textContent=tr(line);guideRemark.hidden=false;
  guideRemark.dataset.kind=kind;worldRoot.dataset.guideRemarkAt=String(performance.now());voices.guidebook();
  guideRemarkTimer=setTimeout(()=>{guideRemark.hidden=true;voices.stopGuidebook();},kind==='release'?10000:5500);
 }
@@ -638,7 +642,7 @@ function blockedFeedback(dt,time,dx,dz,fx,fz){
    else if(h&&edgeCopy[h.kind]){
     const message=edgeCopy[h.kind];
     if(!edgeHit||edgeHit.kind!==h.kind){
-     edgeNotice.dataset.kind=h.kind;el('edgeTitle').textContent=message[0];el('edgeDetail').textContent=message[1];
+     edgeNotice.dataset.kind=h.kind;el('edgeTitle').textContent=tr(message[0]);el('edgeDetail').textContent=tr(message[1]);
     }
     edgeHit=h;edgeAt=time+1660;edgeNotice.hidden=false;
    }
@@ -658,7 +662,8 @@ function positionEdge(){
  edgeNotice.style.left=x+'px';edgeNotice.style.top=y+'px';
 }
 function clip(name){const next=actions[name];if(!next||next===active)return;if(active)active.fadeOut(.12);active=next;next.reset().setEffectiveWeight(1).fadeIn(.12).play();}
-function spotToggle(){if(!enabled||unlock.active()||mischief?.isCinema()||cuteBusy())return;lit=!lit;el('light').setAttribute('aria-pressed',String(lit));}
+function updateLightButton(){const button=el('light');button.textContent=lightLabel(lit,lang);button.setAttribute('aria-pressed',String(lit));}
+function spotToggle(){if(!enabled||unlock.active()||mischief?.isCinema()||cuteBusy())return;lit=!lit;updateLightButton();}
 function runToggle(){if(enabled)running=!running;}
 function help(){const q=el('instructions');q.hidden=!q.hidden;el('help').setAttribute('aria-expanded',String(!q.hidden));}
 function talk(){
@@ -679,7 +684,7 @@ function talk(){
   for(const entry of residents){entry.motion?.quiet();entry.facing?.stop();}
   const result=juveniles.talk(child.target,p);clearTimeout(talkTimer);hideGuideRemark();endAlone();endAvatarSpeech();
   if(avatarSpeech.begin(worldShaking))avatarTalkTarget=result.point;
-  talkName.hidden=false;talkName.textContent='子ガニ';talkLine.textContent=result.line;dialog.hidden=false;
+  talkName.hidden=false;talkName.textContent=tr('子ガニ');talkLine.textContent=tr(result.line);dialog.hidden=false;
   voices.juvenile(result.index,result.scale);worldRoot.dataset.juvenileTalk=String(juveniles.crabs.indexOf(child.target)+1);
   const first=!progress.juvenileCuteSeen()&&!!guidebook;
   if(first){cutePending=true;movement.clear();releaseJoy();drag=null;}
@@ -701,16 +706,16 @@ function talk(){
   aloneTiming.begin(worldShaking);
  }
  talkName.hidden=!target;
- talkName.textContent=target?.profile.label??'';
- talkLine.textContent=target
+ talkName.textContent=tr(target?.profile.label??'');
+ talkLine.textContent=tr(target
   ? (revived ? target.profile.well : target.profile.faded)
-  : '近くの住人に話しかけられます。';
+  : '近くの住人に話しかけられます。');
  dialog.hidden=false;clearTimeout(talkTimer);
  const hint=starterHint(target?.profile.key,revived);
- talkTimer=setTimeout(()=>{dialog.hidden=true;target?.facing?.stop();if(hint)showGuideRemark(hint,'hint');},target?Math.max(5500,talkLine.textContent.length*115):2000);
+ talkTimer=setTimeout(()=>{dialog.hidden=true;target?.facing?.stop();if(hint)showGuideRemark(hint,'hint');},target?readingMs(talkLine.textContent,lang):2000);
 }
 function positionLabel(){
- const {x,z}=pivot.position,place=locationLabel(data,{x,y:ground,z});
+ const {x,z}=pivot.position,place=tr(locationLabel(data,{x,y:ground,z}));
  const location=el('location');if(location.textContent!==place)location.textContent=place;
 }
 function endAlone(){aloneTiming.cancel();alonePose?.clear();delete worldRoot.dataset.avatarAlone;}
@@ -782,6 +787,7 @@ function disk(){const c=document.createElement('canvas');c.width=c.height=64;con
 // The wall remains collidable and cracked throughout the cinematic, until
 // the key's thrust hits it. Save only finished world facts (not camera state).
 function beginUnlock(hit){
+ if(lang==='en')hit={...hit,declarationHold:Math.max(hit.declarationHold??0,readingMs(tr(hit.id==='starter'?FIRST_DECLARATION:hit.declaration??''),lang)/1000)};
  if(!unlock.begin(hit))return;
  // The player has already found the crack; do not announce it after the cutscene.
  crackNarration.cancelRemark();
@@ -791,7 +797,7 @@ function beginUnlock(hit){
  unlockStart={p:p.clone(),back,angle,fromYaw:pivot.rotation.y,cam:camera.position.clone(),look:camera.position.clone().addScaledVector(dir,zoom),fov:camera.fov,book:lastVisibleBookFrame};
  bookWaiting=false;movement.clear();releaseJoy();drag=null;clearEdge();clearTimeout(talkTimer);dialog.hidden=true;hideGuideRemark();endAvatarSpeech();endAlone();voices.stop();stumble?.reset();clearQuakeVisual();
  document.body.classList.add('wall-unlock');el('instructions').hidden=true;el('help').setAttribute('aria-expanded','false');
- unlockText.textContent=hit.id==='starter'?FIRST_DECLARATION:(hit.declaration??'この世界について、新しい知識を得ました！');
+ unlockText.textContent=tr(hit.id==='starter'?FIRST_DECLARATION:(hit.declaration??'この世界について、新しい知識を得ました！'));
  saveNow();
 }
 function unlockTick(dt){
@@ -852,7 +858,7 @@ function unlockTick(dt){
    magicDisplay.frame(0);renderer.refreshMagicWalls?.(scene);worldRoot.dataset.magicWall=magicGate.activeState();worldRoot.dataset.wallImpact=String(performance.now());
    // Use the game's existing crack recording for the local shatter.
    voices.crack();
-   lit=false;el('light').setAttribute('aria-pressed','false');spot.intensity=0;saveNow();
+   lit=false;updateLightButton();spot.intensity=0;saveNow();
   }
  }
  magicDisplay?.frame(dt);if(treehouseWallGroup)treehouseWallGroup.visible=treehouseLock.locked();
@@ -937,7 +943,7 @@ function beginCuteScene(){
  const closeYaw=Math.atan2(side.x,side.z);
  cuteScene={t:0,src:{...src,pos:{...src.pos}},pos,floor,side,closeYaw,cam:camera.position.clone(),look:camera.position.clone().add(camera.getWorldDirection(new T.Vector3()).multiplyScalar(zoom)),fov:camera.fov,line:-1};
  movement.clear();releaseJoy();drag=null;clearEdge();endAvatarSpeech();endAlone();hideGuideRemark();voices.stop();stumble?.reset();clearQuakeVisual();
- document.body.classList.add('wall-unlock');unlockPanel.setAttribute('aria-label','子ガニとの出会い');unlockPanel.hidden=true;heartLayer.hidden=false;bookWaiting=false;worldRoot.dataset.juvenileCute='closing';
+ document.body.classList.add('wall-unlock');unlockPanel.setAttribute('aria-label',tr('子ガニとの出会い'));unlockPanel.hidden=true;heartLayer.hidden=false;bookWaiting=false;worldRoot.dataset.juvenileCute='closing';
 }
 function cuteTick(dt){
  const a=cuteScene;a.t=Math.min(CUTE_TIMING.end,a.t+dt);
@@ -975,7 +981,7 @@ function cuteTick(dt){
   guidebook.apply(book);
  }
  lastVisibleBookFrame=book;
- if(s.line!==a.line){a.line=s.line;unlockPanel.hidden=s.line<0;if(s.line>=0){unlockText.textContent=CUTE_LINES[s.line];voices.guidebook();}else voices.stopGuidebook();}
+ if(s.line!==a.line){a.line=s.line;unlockPanel.hidden=s.line<0;if(s.line>=0){unlockText.textContent=tr(CUTE_LINES[s.line]);voices.guidebook();}else voices.stopGuidebook();}
  clip('Idle');mix.update(dt);juveniles?.frame(dt,p,camera);
  const q=guidebook.root.position,portrait=camera.aspect<1;
  const target=new T.Vector3(q.x,q.y+(s.phase==='hearts'?.34:.16),q.z);
@@ -992,7 +998,7 @@ function cuteTick(dt){
  worldRoot.dataset.guidebookPosition=[q.x,q.y,q.z].map(n=>n.toFixed(3)).join(',');worldRoot.dataset.guidebookFlight='cute-'+s.phase;
  magicDisplay?.frame(dt);renderer.render(scene,camera);
  if(s.done){
-  cuteScene=null;heartLayer.hidden=true;unlockPanel.hidden=true;unlockPanel.setAttribute('aria-label','魔法の壁の解放');voices.stopGuidebook();guidebook.writingFX(null);document.body.classList.remove('wall-unlock');
+  cuteScene=null;heartLayer.hidden=true;unlockPanel.hidden=true;unlockPanel.setAttribute('aria-label',tr('魔法の壁の解放'));voices.stopGuidebook();guidebook.writingFX(null);document.body.classList.remove('wall-unlock');
   delete worldRoot.dataset.juvenileCute;progress.markJuvenileCute(checkpoint());saveStatus();movement.clear();releaseJoy();wide=0;camFirst=false;
  }
 }
@@ -1121,9 +1127,9 @@ async function init(){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
  if(ctx)renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true,alpha:false,powerPreference:'high-performance'});
  else{renderer=new SoftwareRenderer();}renderer.setPixelRatio(Math.min(devicePixelRatio||1,window.matchMedia('(pointer:coarse)').matches?1.5:1.6));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;view.append(renderer.domElement);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();enabled=false;ready=false;launchError='3Dの表示が中断しました。ページを再読み込みしてください。';msg.textContent=launchError;if(!entering)el('intro').hidden=false;});
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();enabled=false;ready=false;launchError='3Dの表示が中断しました。ページを再読み込みしてください。';msg.textContent=tr(launchError);if(!entering)el('intro').hidden=false;});
  scene=new T.Scene();scene.background=new T.Color('#8198ad');scene.fog=new T.FogExp2('#8198ad',.0125);
- camera=new T.PerspectiveCamera(52,1,.08,240);resize();
+ camera=new T.PerspectiveCamera(52,1,.20,240);resize();
  sky=new T.HemisphereLight('#dce9ff','#635250',1.49);scene.add(sky);sun=new T.DirectionalLight('#fff0ce',1.54);sun.position.set(-8,18,12);scene.add(sun);
  spot=new T.SpotLight('#ffb96f',0,13,.34,.63,1.71);scene.add(spot,spot.target);
  const load=new GLTFLoader();
@@ -1143,7 +1149,12 @@ async function init(){
  load.loadAsync('./resident09-carpenter-red-sculpted.glb?v=123-public').catch(error=>{console.warn('Construction carpenter unavailable',error);return null;}),
  load.loadAsync('./resident10-scholar-purple-sculpted.glb?v=123-public').catch(error=>{console.warn('Southwest scholar unavailable',error);return null;})]);
  data=info;townRoot=town.scene;
- for(const expansion of await expansionReady)townRoot.add(expansion.scene);
+ const expansions=await expansionReady;
+ // Validate the original meshes before replacing any triangles. An unexpected
+ // stale asset must never prevent loading a player's saved game.
+ try{const fixed=repairWorldGeometry(T,[townRoot,...expansions.slice(0,4).map(e=>e.scene)]);worldRoot.dataset.geometryRepair=String(fixed.houses);}
+ catch(error){console.error('Geometry repair asset mismatch',error);worldRoot.dataset.geometryRepair='unavailable';}
+ for(const expansion of expansions)townRoot.add(expansion.scene);
  scene.add(townRoot);
  juveniles=makeJuveniles(T,scene,{soft:reduced.matches});
  const islandGrid=makeIslandGrid(data.fullIslandGrid,await navigationReady);
@@ -1223,5 +1234,4 @@ async function init(){
  tick(performance.now());enabled=false;ready=true;
  grantControls();
 }
-init().catch(e=>{console.error(e);launchError='町を表示できませんでした。通信状況を確認して、ページを再読み込みしてください。';msg.textContent=launchError;if(!entering)el('intro').hidden=false;});
-
+init().catch(e=>{console.error(e);launchError='町を表示できませんでした。通信状況を確認して、ページを再読み込みしてください。';msg.textContent=tr(launchError);if(!entering)el('intro').hidden=false;});

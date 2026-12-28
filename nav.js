@@ -1,3 +1,4 @@
+import {WALKABLE_ROADS} from './world-geometry-repair-data.mjs?v=126-public';
 import {shellClosed} from './shell-closure.mjs?v=55';
 import {FARM_NAV_SPEC,FARM_NAV_CELLS} from './farm-nav-repair.mjs?v=1';
 // A compact layered grid adds actual GLB-derived terrain, stairs and decks.
@@ -49,7 +50,7 @@ export function makeNav(data,world,grid=null){
  // The paving is an overlay, not new permission to walk. Correct only
  // a selected residential-tier floor inside the draped road footprint.
  const roadMap=new Map();
- for(const t of data.residentialRoadSurface??[]){
+ for(const t of WALKABLE_ROADS){
   const [x,y,z,bx,by,bz,cx,cy,cz]=t;
   const ux=bx-x,uz=bz-z,vx=cx-x,vz=cz-z,det=ux*vz-uz*vx;
   if(Math.abs(det)<1e-8)continue;
@@ -59,14 +60,14 @@ export function makeNav(data,world,grid=null){
   }
  }
  function roadHeight(x,z,base,h,up,down){
-  if(base===null||base< -13.36||base> -12.84)return base;
+  if(base===null||!((base>=-13.36&&base<=-12.84)||(base>=-27.45&&base<=-26.55)))return base;
   let top=null;
   for(const [ax,ay,az,ux,uz,vx,vz,dy,ey,inv] of roadMap.get(key(Math.floor(x/size),Math.floor(z/size)))||[]){
    const X=x-ax,Z=z-az,u=(X*vz-Z*vx)*inv,v=(ux*Z-uz*X)*inv;
    if(u<-.0001||v<-.0001||u+v>1.0001)continue;
-   const y=ay+u*dy+v*ey;if(top===null||y>top)top=y;
+   const y=ay+u*dy+v*ey;if(Math.abs(y-base)>.43)continue;if(top===null||y>top)top=y;
   }
-  if(top===null||top-h>up||h-top>down)return base;
+  if(top===null||top-h>up||h-top>down||base>top+.09)return base;
   return top;
  }
  function floor(x,z,h,up=.34,down=.43,highest=false){let nearest=null,best=Infinity,stairNearest=null,stairBest=Infinity;
