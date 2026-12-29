@@ -37,8 +37,8 @@ import {locationLabel} from './location-label.mjs?v=94';
 import {DISTRICT_CHASE_RANKS} from './mischief-district-ranks.mjs?v=94';
 import {KIDNAP_LINE,CRY_LINE,RETURN_LINE,KNOWLEDGE_LINE,KNOWLEDGE_KEY,KIDNAP_TIMING,RETURN_TIMING,makeRescueState} from './mischief-story.mjs?v=91';
 import {RESIDENTIAL_WOMAN_CRACK,FARM_STAIR_CRACK} from './residential-stages.mjs?v=100';
-import {makeBgm} from './bgm.mjs?v=2';
-import {makeResidentVoices} from './resident-voices.mjs?v=123-public';
+import {makeBgm} from './bgm.mjs?v=127-startup-public';
+import {makeResidentVoices} from './resident-voices.mjs?v=127-startup-public';
 import {cuteFrame,cuteHearts,CUTE_LINES,CUTE_TIMING} from './juvenile-cute.mjs?v=1';
 import {makeJuveniles} from './juveniles.mjs?v=123-public';
 import {FARM_GUIDE_PROFILE} from './farm-guide.mjs?v=123-public';
@@ -103,7 +103,7 @@ function voiceLabel(){voiceToggle.textContent=tr('話し声：'+(voices.isMuted(
 voiceToggle.onclick=()=>{voices.toggle();voiceLabel();};voiceLabel();voices.preload();
 const bgmToggle=el('bgmAudio'),bgmVolume=el('bgmVolume');
 function bgmLabel(){bgmToggle.textContent=tr('BGM：'+(music.isMuted()?'オフ':'オン'));bgmToggle.setAttribute('aria-pressed',String(!music.isMuted()));bgmVolume.value=Math.round(music.volume()*100);}
-function armAudio(){const resumed=voices.unlock(!music.isMuted());music.prepare(resumed);}
+function armAudio(){try{const resumed=voices.unlock(!music.isMuted());music.prepare(resumed).catch(()=>{});}catch(error){console.warn('Audio unavailable',error);}}
 bgmToggle.onclick=()=>{music.toggle();bgmLabel();if(!music.isMuted())armAudio();};
 bgmVolume.oninput=()=>{music.setVolume(Number(bgmVolume.value)/100);};
 bgmLabel();music.setVisible(!document.hidden);
@@ -156,21 +156,22 @@ function arrive(){
  if(!entering)return;
  entering=false;
  clearTimeout(cutoff);clearTimeout(stall);
- video.pause();
+ try{video.pause();}catch{}
  opening.classList.add('fade');
  opening.inert=true;
  document.body.classList.remove('entering');
- if(!ready||launchError)el('intro').hidden=false;
+ if(!ready||launchError){el('intro').hidden=false;setTimeout(()=>{if(!ready&&!launchError)msg.textContent=lang==='en'?'Still loading. If the game does not start, open it in Safari or Chrome.':'読み込みに時間がかかっています。始まらない場合はSafariまたはChromeで開いてください。';},30000);}
  grantControls();
  setTimeout(()=>{opening.hidden=true;},reduced.matches?0:490);
 }
 launch.onclick=()=>{
  armAudio();
- if(progress.introDone()||reduced.matches){arrive();return;}
+ // LINE's embedded browser may restrict media autoplay or run short on memory.
+ if(progress.introDone()||reduced.matches||/\bLine\//i.test(navigator.userAgent)){arrive();return;}
  opening.classList.add('flying');skip.hidden=false;
  // Set the timeout before attempting playback so a rejected or stalled movie never gates the game.
  cutoff=setTimeout(arrive,17000);
- video.play().catch(arrive);
+ try{const playback=video.play();if(playback?.catch)playback.catch(arrive);}catch{arrive();}
 };
 skip.onclick=()=>{armAudio();arrive();};
 video.addEventListener('ended',arrive);
@@ -1234,4 +1235,7 @@ async function init(){
  tick(performance.now());enabled=false;ready=true;
  grantControls();
 }
-init().catch(e=>{console.error(e);launchError='町を表示できませんでした。通信状況を確認して、ページを再読み込みしてください。';msg.textContent=tr(launchError);if(!entering)el('intro').hidden=false;});
+// Install the start handler before consuming a tap received during module loading.
+const startup=window.senokuniStartup;startup?.attach();if(startup?.requested)queueMicrotask(()=>launch.click());
+init().catch(e=>{console.error(e);startup?.fail();launchError='町を表示できませんでした。通信状況を確認して、ページを再読み込みしてください。';msg.textContent=tr(launchError);if(!entering)el('intro').hidden=false;});
+

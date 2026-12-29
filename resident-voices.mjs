@@ -10,7 +10,8 @@ export function boyVoiceFile(kind,rng=Math.random){const count=boyCounts[kind];r
 const boyFiles=Object.entries(boyCounts).flatMap(([kind,count])=>Array.from({length:count},(_,i)=>'boy-'+kind+'-0'+(i+1)+'.wav'));
 const bookFiles=Array.from({length:5},(_,i)=>'guidebook-0'+(i+1)+'.wav');
 const files=['male','female'].flatMap(s=>['tired','cheerful'].flatMap(e=>[1,2,3].map(i=>s+'_'+e+'_0'+i+'.wav')));
-export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall=()=>{},reportCrack=()=>{},reportMischief=()=>{},Audio=globalThis.AudioContext||globalThis.webkitAudioContext,load=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage}={}){
+function safeStorage(){try{return globalThis.localStorage??null;}catch{return null;}}
+export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall=()=>{},reportCrack=()=>{},reportMischief=()=>{},Audio=globalThis.AudioContext||globalThis.webkitAudioContext,load=globalThis.fetch?.bind(globalThis),storage=safeStorage()}={}){
  let ctx,out,current,pendingFile=null,crackBuffer=null,sequence=0,muted=false,footfallSource=null,impactSerial=0,footfallMuted=false,effectSerial=0;const effects=new Set(),delighted=new Set();let delightSerial=0;
  const raw=new Map(),buffers=new Map();
  try{muted=storage?.getItem('backlands-voices-muted')==='yes';footfallMuted=storage?.getItem('backlands-footfall-muted')==='yes';}catch{}
@@ -123,3 +124,4 @@ export function makeResidentVoices({rng=Math.random,report=()=>{},reportFootfall
  function toggle(){muted=!muted;if(muted){stop();stopJuvenileDelight();}else unlock();try{storage?.setItem('backlands-voices-muted',muted?'yes':'no');}catch{}return muted;}
  return {preload,unlock,audioContext:()=>ctx,play,boy,juvenile,juvenileDelight,stopJuvenileDelight,guidebook,guidebookDistress,stopGuidebook,stop,toggle,isMuted:()=>muted,footfall,crack,mischief,stopMischief,stopFootfall,toggleFootfall,isFootfallMuted:()=>footfallMuted};
 }
+

@@ -3,7 +3,8 @@
 export const BGM_SECONDS=4032000/44100;
 export const BGM_FILES=['./music/senokuni-theme.ogg?v=1','./music/senokuni-theme.m4a?v=1'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export function makeBgm({getContext,load=globalThis.fetch?.bind(globalThis),storage=globalThis.localStorage,report=()=>{}}={}){
+function safeStorage(){try{return globalThis.localStorage??null;}catch{return null;}}
+export function makeBgm({getContext,load=globalThis.fetch?.bind(globalThis),storage=safeStorage(),report=()=>{}}={}){
  let muted=false,volume=.18,active=false,visible=true,ducked=false,buffer=null,source=null,gain=null,loading=null,offset=0,startTime=0,format=null;
  try{muted=storage?.getItem('backlands-bgm-muted')==='yes';const raw=storage?.getItem('backlands-bgm-volume');if(raw!=null&&Number.isFinite(Number(raw)))volume=clamp(Number(raw),0,1);}catch{}
  function save(){try{storage?.setItem('backlands-bgm-muted',muted?'yes':'no');storage?.setItem('backlands-bgm-volume',String(volume));}catch{}}
@@ -61,3 +62,4 @@ export function makeBgm({getContext,load=globalThis.fetch?.bind(globalThis),stor
  function setVolume(v){if(Number.isFinite(v)){volume=clamp(v,0,1);save();updateGain();}return volume;}
  return {prepare,setActive,setVisible,toggle,setVolume,duck(on){ducked=!!on;updateGain();},isMuted:()=>muted,volume:()=>volume,state:()=>source?'playing':muted?'muted':loading?'loading':'idle'};
 }
+

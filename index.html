@@ -14,6 +14,7 @@
   <div class="opening-copy">
     <p id="openingSaveNote" class="opening-save-note">進捗は自動保存されます。同じ端末・ブラウザで、続きから遊べます。<br>ただし、プライベートモードでは保存されません。</p>
     <button id="journey" type="button">散策をはじめる</button>
+    <p id="startupNote" hidden role="status" style="font-size:.82rem;line-height:1.4;margin:8px auto 0;max-width:32rem"></p>
   </div>
   <button id="skipJourney" type="button" hidden>広場へ進む</button>
 </section>
@@ -47,8 +48,24 @@
   <section id="restartConfirm" hidden aria-label="進捗の初期化確認"><p>住人との会話や魔法の壁の進捗をすべて消去します。よろしいですか？</p><button id="restartYes" type="button">やり直す</button> <button id="restartNo" type="button">キャンセル</button></section>
   <p><a href="https://www.toudaisan.com/game/">ゲームをやめる(進捗は保存されます)</a></p>
 </aside>
-</main><script type="module" src="./world.js?v=126-public"></script>
+</main><script>
+(function () {
+  var button=document.getElementById('journey'),note=document.getElementById('startupNote');
+  var en=/(?:[?&])lang=en(?:&|$)/.test(location.search);
+  var copy=en?{loading:'Preparing the game…',slow:'Still loading. If it does not start, open this link in Safari or Chrome instead of the in-app browser.',failed:'The game could not load. Please reopen the link in Safari or Chrome.'}:{loading:'ゲームの起動を準備しています…',slow:'読み込みに時間がかかっています。始まらない場合は、アプリ内ブラウザではなくSafariまたはChromeで開いてください。',failed:'ゲームを読み込めませんでした。SafariまたはChromeで開き直してください。'};
+  var boot=window.senokuniStartup={ready:false,requested:false,failed:false};
+  function show(message){note.textContent=message;note.hidden=false;}
+  boot.fail=function(){boot.failed=true;show(copy.failed);};
+  boot.attach=function(){boot.ready=true;note.hidden=true;};
+  button.addEventListener('click',function(){
+    if(!boot.ready){boot.requested=true;show(boot.failed?copy.failed:copy.loading);}
+  });
+  window.setTimeout(function(){if(!boot.ready&&!boot.failed)show(copy.slow);},15000);
+  window.addEventListener('error',function(e){if(!boot.ready&&(e.target===document.getElementById('gameModule')||e.error))boot.fail();},true);
+})();
+</script><script id="gameModule" type="module" src="./world.js?v=127-startup-public"></script>
 <!-- Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"90bbb6b79b0c4628aad825f5ac20bd42"}'></script><!-- End Cloudflare Web Analytics -->
 </body></html>
+
 
 
